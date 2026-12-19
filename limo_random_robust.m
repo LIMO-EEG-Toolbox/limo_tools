@@ -346,7 +346,7 @@ switch type
             else % if strcmpi(LIMO.design.method,'Mean')
                 [two_samples(channel,:,1),two_samples(channel,:,3),~,sd,~,two_samples(channel,:,4),...
                     two_samples(channel,:,5)]=limo_ttest(2,Y1,Y2,.05);
-                sd = sd.^2; a = sd(1,:)./size(Y1,3); b = sd(1,:)./size(Y2,3);
+                sd = sd.^2; a = sd(1,:)./size(Y1,3); b = sd(2,:)./size(Y2,3);
                 two_samples(channel,:,2) = sqrt(a + b);
             end
             clear Y1 Y2
