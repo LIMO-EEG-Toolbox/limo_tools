@@ -5,6 +5,26 @@ function tests = test_max_correction_inf
 tests = functiontests(localfunctions);
 end
 
+function setupOnce(testCase)
+% session override so that the parfor of limo_max_correction starts no pool
+% (as tests/test_command_line.m does, the saved preferences are not changed)
+matlabSettings = settings;
+poolSetting    = matlabSettings.parallel.client.pool.AutoCreate;
+hadTemporary   = hasTemporaryValue(poolSetting);
+oldTemporary   = [];
+if hadTemporary, oldTemporary = poolSetting.TemporaryValue; end
+testCase.addTeardown(@restorePoolSetting, poolSetting, hadTemporary, oldTemporary);
+poolSetting.TemporaryValue = false;
+end
+
+function restorePoolSetting(setting, existed, value)
+if existed
+    setting.TemporaryValue = value;
+else
+    clearTemporaryValue(setting);
+end
+end
+
 function testInfiniteMaximaAreKept(testCase)
 % example of issue #259: 5 subjects, same data in a 2 x 2 map, every ordered
 % resample with at least 3 different subjects (what limo_create_boot_table
@@ -42,4 +62,20 @@ M     = [949 950; 951 1001];
 verifyEqual(testCase,max_th,950);
 verifyEqual(testCase,mask,logical([0 1; 1 1]));
 verifyEqual(testCase,p_val,[0.051 0.050; 0.049 0.001],'AbsTol',1e-12);
+end
+
+function testWarningMatchesThreshold(testCase)
+% 31 infinite draws of 615 are more than 5% of the draws, but the threshold
+% index round(0.95*615) = 584 is still a finite draw: the warning must not
+% say that the threshold is infinite
+bootM = repmat(reshape([1:584 Inf(1,31)],1,1,615),[2 2 1]);
+lastwarn('');
+w = warning('off','limo_max_correction:InfiniteMaxima');
+[mask,~,max_th] = limo_max_correction([583 584; 585 600],bootM,0.05,0);
+warning(w);
+msg = lastwarn;
+verifyEqual(testCase,max_th,584);
+verifyEqual(testCase,mask,logical([0 1; 1 1]));
+verifySubstring(testCase,msg,'31 of 615 bootstrap maxima are infinite');
+verifyEmpty(testCase,strfind(msg,'therefore infinite'));
 end
