@@ -280,10 +280,9 @@ switch method
         model.betas_se          = Betas;
         for t=1:size(Y,2)
             if strcmpi(variance_estimates,'HC4')
-                model.betas_se(:,t) = diag((pinv(WX'*WX))*WX'*diag(HC4(:,t))*WX*(pinv(WX'*WX)));
+                model.betas_se(:,t) = sqrt(diag((pinv(WX'*WX))*WX'*diag(HC4(:,t))*WX*(pinv(WX'*WX))));
             else
-               model.betas_se(:,t) =  sqrt(E(t)/dfe)./ sqrt(sum(sum((WX-mean(WX)).^2)));
-                                    %  sqrt(diag((E(t,t)/dfe)*pinv(WX'*WX)));
+                model.betas_se(:,t) = sqrt(diag((E(t)/dfe)*pinv(WX'*WX))); % one SE per beta, as for IRLS
             end
         end
         model.R2_univariate     = Rsquare;
@@ -596,9 +595,9 @@ switch method
             
             for t=1:size(Y,3)
                 if strcmpi(variance_estimates,'HC4')
-                    model.betas_se(:,freq,t) = diag((pinv(WX{freq}'*WX{freq}))*WX'*diag(HC4(:,t))*WX{freq}*(pinv({freq}'*{freq})));
+                    model.betas_se(:,freq,t) = sqrt(diag((pinv(WX{freq}'*WX{freq}))*WX{freq}'*diag(HC4(:,t))*WX{freq}*(pinv(WX{freq}'*WX{freq}))));
                 else
-                    model.betas_se(:,freq,t) =  sqrt(E(t)/dfe)./ sqrt(sum(sum((WX{freq}-mean(WX{freq})).^2)));
+                    model.betas_se(:,freq,t) = sqrt(diag((E(t)/dfe)*pinv(WX{freq}'*WX{freq}))); % one SE per beta, as for IRLS
                 end
             end
             model.R2_univariate(freq,:)  = Rsquare;
@@ -892,8 +891,9 @@ switch method
                 model.continuous.p  = reshape(model.continuous.p, [n_freqs*n_times,1]);
             else
                 for f = 1:nb_continuous
-                    tmpF(:,f)  = reshape(model.continuous.F(:,:,f), [n_freqs*n_times,1]);
-                    tmpp(:,f)  = reshape(model.continuous.p(:,:,f), [n_freqs*n_times,1]);
+                    % stored as time x freq x covariate, transpose to flatten freq first like the other maps
+                    tmpF(:,f)  = reshape(model.continuous.F(:,:,f)', [n_freqs*n_times,1]);
+                    tmpp(:,f)  = reshape(model.continuous.p(:,:,f)', [n_freqs*n_times,1]);
                 end
                 model.continuous.F  = tmpF;
                 model.continuous.p  = tmpp;
@@ -1107,7 +1107,7 @@ switch method
                 
                 if nb_factors == 2 && nb_continuous == 0 % the quick way with only one interaction
                     HI(frame)                = T(frame,frame) - sum(H(:,frame)) - E;
-                    df_interactions(frame)   = prod(df_conditions(frame));
+                    df_interactions(frame)   = prod(df_conditions(:,frame));
                     F_interactions(frame)    = (HI(frame)./df_interactions(frame)) ./ (E/dfe(frame))';
                     pval_interactions(frame) = 1 - fcdf(F_interactions(frame), df_interactions(frame), dfe(frame));
                     
@@ -1149,7 +1149,7 @@ switch method
                         HI(f,frame)              = betas'*x'*M*x*betas;
                         df_interactions(f,frame) = prod(df_conditions(interaction{f},frame));
                         F_interactions(f,frame)  = (HI(f,frame)./df_interactions(f,frame)) ./ (E/dfe(frame))';
-                        pval_interactions(f,:)   = 1 - fcdf(F_interactions(f,frame), df_interactions(f,frame), dfe(frame));
+                        pval_interactions(f,frame) = 1 - fcdf(F_interactions(f,frame), df_interactions(f,frame), dfe(frame));
                         Istart                   = Istart+nb_interactions(f);
                     end
                 end
