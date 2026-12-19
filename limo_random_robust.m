@@ -830,7 +830,8 @@ switch type
                 data(:,:,index) = data(:,:,index) - repmat(limo_trimmed_mean(data(:,:,index)),[1 1 length(index)]);
             end
             % reuse/extend the saved table for resume / add-more
-            boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',data,LIMO.design.bootstrap);
+            Xfull      = LIMO.design.X;
+            boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',data,LIMO.design.bootstrap,Xfull(:,1:end-1));
             array      = find(~isnan(data(:,1,1))); % skip empty channels
 
             % chunked, resumable, memory-bounded bootstrap under H0 (identical
@@ -840,7 +841,6 @@ switch type
             else
                 bopts = struct;
             end
-            Xfull   = LIMO.design.X;
             chanfun = @(ch,br) limo_boot_onewayanova_channel(data,boot_table,Xfull,ch,br);
             limo_bootstrap_chunked(fullfile(LIMO.dir,'H0','Condition_effect_1_desc-H0.mat'), 'H0_Condition_effect', ...
                 [size(data,1) size(data,2) 2 LIMO.design.bootstrap], array, LIMO.design.bootstrap, chanfun, bopts);
@@ -1245,8 +1245,9 @@ switch type
                     centered_data(:,:,:,condition) = data(:,:,:,condition) - avg; clear avg
                 end
             else
-                for gp=1:LIMO.design.nb_conditions % = nb gp
-                    gp_index = find(LIMO.data.Cat == gp);
+                gp_values = unique(LIMO.data.Cat);
+                for gp=1:length(gp_values) % = nb gp
+                    gp_index = find(LIMO.data.Cat == gp_values(gp));
                     if contains(LIMO.design.method,'Trimmed Mean','IgnoreCase',true)
                         for condition=1:nb_conditions
                             avg = repmat(limo_trimmed_mean(data(:,:,gp_index,condition),3),[1 1 length(gp_index)]);
@@ -1267,7 +1268,7 @@ switch type
             disp('making random table...')
             if LIMO.design.bootstrap == 1; LIMO.design.bootstrap = 1000; end
             % reuse/extend the saved table for resume / add-more
-            boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',data(:,:,:,1),LIMO.design.bootstrap);
+            boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',mean(data,4),LIMO.design.bootstrap,gp_vector);
             
             % compute bootstrap under H0 for F and p -- chunked, resumable and
             % memory-bounded (identical result to the non-chunked accumulation

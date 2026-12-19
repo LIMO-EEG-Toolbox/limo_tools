@@ -16,16 +16,17 @@ nframes = size(cdata,2);
 nb      = numel(b_range);
 Fmat = NaN(nframes,nb); pmat = NaN(nframes,nb);
 
-index = find(~isnan(squeeze(cdata(channel,1,:))));
+index = find(~isnan(reshape(cdata(channel,1,:), [], 1)));
 X     = X_full(index,1:end-1);
-if any(sum(X) == 0)     % a condition has no observation -> skip (leave NaN), as in the original
+if channel > numel(boot_table) || isempty(boot_table{channel}) || any(sum(X,1) == 0) % a condition has no observation -> skip (leave NaN), as in the original
     return
 end
 
 bt = boot_table{channel};
+Y  = reshape(cdata(channel,:,index), [nframes, numel(index)]);
 Fc = cell(1,nb); pc = cell(1,nb);
 parfor bi = 1:nb
-    [Fc{bi}, pc{bi}] = limo_robust_1way_anova(squeeze(cdata(channel,:,bt(:,b_range(bi)))), X, 20);
+    [Fc{bi}, pc{bi}] = limo_robust_1way_anova(Y(:,bt(:,b_range(bi))), X, 20);
 end
 for bi = 1:nb
     Fmat(:,bi) = Fc{bi}(:);
