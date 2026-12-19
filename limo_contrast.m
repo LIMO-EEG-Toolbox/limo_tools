@@ -976,6 +976,9 @@ function [M, df] = f_contrast_projection(WX, C, R)
 if nargin < 3
     R = eye(size(WX,1)) - (WX*pinv(WX));
 end
+if isvector(C)
+    C = diag(C);
+end
 C0  = null(double(C));
 X0  = WX*C0;
 R0  = eye(size(WX,1)) - (X0*pinv(X0));
