@@ -45,16 +45,20 @@ else
 end
 
 %% compute Harell-Davis of q
-n=size(data,3); vec=1:n;
-m1=(n+1).*q; m2=(n+1).*(1-q);
-w=betacdf(vec./n,m1,m2)-betacdf((vec-1)./n,m1,m2);
-datasort=sort(data,3);
+n=size(data,3);
+w=hd_weights(n,q); % weights when no observation is missing
+datasort=sort(data,3); % NaN are sorted last
 if isempty(option)
     HD = NaN(size(data,1),size(data,2));
     for i=1:size(data,1)
         for j=1:size(data,2)
             tmp_data = squeeze(datasort(i,j,:));
-            HD(i,j,:)=sum(w(~isnan(tmp_data))'.*tmp_data(~isnan(tmp_data)));
+            nv = sum(~isnan(tmp_data)); % count of valid observations
+            if nv == n
+                HD(i,j,:)=sum(w'.*tmp_data);
+            else % weights from the valid count, so that they sum to 1
+                HD(i,j,:)=sum(hd_weights(nv,q)'.*tmp_data(1:nv));
+            end
         end
     end
 end
@@ -93,10 +97,15 @@ if option == 1
             fprintf('processing electrode %g',i); disp(' ');
             for j=1:size(data,2)
                 tmp_data = squeeze(datasort(i,j,:));
-                HD(i,j,2)=sum(w(~isnan(tmp_data))'.*tmp_data(~isnan(tmp_data)));
-                xd_bse = limo_bootse(tmp_data(~isnan(tmp_data)),nboot,'hd',q);
-                HD(i,j,1) = HD(i,j,2)+c.*xd_bse;
-                HD(i,j,3) = HD(i,j,2)-c.*xd_bse;
+                nv = sum(~isnan(tmp_data)); % count of valid observations
+                if nv == n
+                    HD(i,j,2)=sum(w'.*tmp_data);
+                else % weights from the valid count, so that they sum to 1
+                    HD(i,j,2)=sum(hd_weights(nv,q)'.*tmp_data(1:nv));
+                end
+                xd_bse = limo_bootse(tmp_data(1:nv),nboot,'hd',q);
+                HD(i,j,1) = HD(i,j,2)-c.*xd_bse; % lower CI
+                HD(i,j,3) = HD(i,j,2)+c.*xd_bse; % high CI
             end
         end
     end
@@ -104,6 +113,15 @@ end
 
 if reduced_dim == 1
    HD = HD(1,:,:);
+end
+end
+
+%% Harrell-Davis weights
+function w = hd_weights(n,q)
+% weights of the n sorted observations for the qth quantile
+vec = 1:n;
+m1  = (n+1).*q; m2 = (n+1).*(1-q);
+w   = betacdf(vec./n,m1,m2)-betacdf((vec-1)./n,m1,m2);
 end
 
 

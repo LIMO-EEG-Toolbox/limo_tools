@@ -91,7 +91,9 @@ if isfield(th, 'elec')
     cluster_label        = 1;
     
     % we still to control over the entire space, so the max across channels
-    if Ne > 1 && size(boot_maxclustersum,1) > 1
+    if Ne == 1 && isvector(boot_maxclustersum)
+        boot_maxclustersum = reshape(boot_maxclustersum,1,[]);
+    elseif size(boot_maxclustersum,1) > 1
         boot_maxclustersum = max(boot_maxclustersum,[],1);
     end
     

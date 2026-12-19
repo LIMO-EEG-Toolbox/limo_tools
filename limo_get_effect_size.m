@@ -149,8 +149,13 @@ elseif contains(LIMO.design.name,'regression','IgnoreCase',true) && ~contains(LI
     else
         if contains(LIMO.design.name,'regression','IgnoreCase',true) && ...
                 contains(filename,'Covariate')
-            A   = LIMO.model.continuous_df(1)*stats;
-            B   = (A+repmat(LIMO.model.continuous_df(2),size(A,1),size(A,2)));
+            if size(LIMO.model.continuous_df,1) == size(stats,1) && size(stats,1) > 1
+                A = LIMO.model.continuous_df(:,1).*stats; % WLS/IRLS: one row [df dfe] per channel
+                B = A+LIMO.model.continuous_df(:,2);
+            else
+                A = LIMO.model.continuous_df(1)*stats;
+                B = (A+repmat(LIMO.model.continuous_df(2),size(A,1),size(A,2)));
+            end
             effect_size = A ./B ;
             name        = fullfile(filepath,[filename(1:end-4) '_PartialEta2.mat']);
         elseif contains(LIMO.design.name,'regression','IgnoreCase',true) && ...
@@ -166,8 +171,13 @@ elseif contains(LIMO.design.name,'regression','IgnoreCase',true) && ~contains(LI
                     A       = LIMO.model.conditions_df(1).*stats;
                     B       = A+repmat(LIMO.model.conditions_df(2),size(A,1),size(A,2));
                 elseif contains(filename,'covariate','IgnoreCase',true)
-                    A       = LIMO.model.continuous_df(1).*stats;
-                    B       = A+repmat(LIMO.model.continuous_df(2),size(A,1),size(A,2));
+                    if size(LIMO.model.continuous_df,1) == size(stats,1) && size(stats,1) > 1
+                        A   = LIMO.model.continuous_df(:,1).*stats; % WLS/IRLS: one row [df dfe] per channel
+                        B   = A+LIMO.model.continuous_df(:,2);
+                    else
+                        A   = LIMO.model.continuous_df(1).*stats;
+                        B   = A+repmat(LIMO.model.continuous_df(2),size(A,1),size(A,2));
+                    end
                 end
             end
             effect_size = A ./B ;
@@ -261,7 +271,7 @@ if exist('mask','var')
     
     num = unique(mask);
     num(num==0) = [];
-    for c = size(num,2):-1:1
+    for c = numel(num):-1:1
         data                  = effect_size(mask == num(c));
         clusters(c).eigenmode = sqrt(eig(data'*data)/length(data));
         clusters(c).median    = median(data);

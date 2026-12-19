@@ -90,7 +90,7 @@ elseif ndims(bootf)==2 %#ok<ISMAT> % 1 electrode * time/freq
 
     b           = size(bootf,2);
     U           = max(1, b - sum((1:b) / b <= alphav));
-    boot_values = zeros(b,1);
+    boot_values = zeros(1,b);
 
     for kk=1:b % bootstrap samples
         [L,NUM] = bwlabeln(squeeze(bootp(:,kk))<=alphav); % find clusters
