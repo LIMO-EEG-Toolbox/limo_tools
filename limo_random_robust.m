@@ -199,7 +199,7 @@ switch type
         if strcmp(LIMO.Analysis,'Time-Frequency') ||  strcmp(LIMO.Analysis,'ITC')
             one_sample = limo_tf_4d_reshape(one_sample);
         end
-        clean_H0_tfce(LIMO.dir);
+        clean_H0_tfce(LIMO.dir, name, 'H0_one_sample', {'boot_table.mat'});
         save (name,'one_sample', '-v7.3')
         LIMOPath = LIMO.dir;
         
@@ -208,7 +208,7 @@ switch type
         if LIMO.design.bootstrap > 0
             limo_check_ppool
             boot_name = sprintf('One_Sample_Ttest_parameter_%g_desc-H0',parameter);
-            mkdir H0;
+            if ~exist('H0','dir'), mkdir H0; end
             % create centered data to estimate H0
             if strcmpi(LIMO.design.method,'Trimmed Mean')
                 centered_data = data - repmat(limo_trimmed_mean(data),[1 1 size(data,3)]);
@@ -346,7 +346,7 @@ switch type
         if strcmp(LIMO.Analysis,'Time-Frequency') ||  strcmp(LIMO.Analysis,'ITC')
             two_samples = limo_tf_4d_reshape(two_samples);
         end
-        clean_H0_tfce(LIMO.dir);
+        clean_H0_tfce(LIMO.dir, name, 'H0_two_samples', {'boot_table1.mat', 'boot_table2.mat'});
         save (name,'two_samples', '-v7.3')
         LIMOPath = LIMO.dir;
         
@@ -355,7 +355,7 @@ switch type
         if LIMO.design.bootstrap > 0
             limo_check_ppool
             boot_name = sprintf('Two_Samples_Ttest_parameter_%g_%g_desc-H0',parameter);
-            mkdir H0;
+            if ~exist('H0','dir'), mkdir H0; end
             % create centered data to estimate H0
             if contains(LIMO.design.method,'Trimmed Mean','IgnoreCase',true) || ...
                         contains(LIMO.design.method,'Welch','IgnoreCase',true)
@@ -504,7 +504,7 @@ switch type
         if strcmp(LIMO.Analysis,'Time-Frequency') ||  strcmp(LIMO.Analysis,'ITC')
             paired_samples = limo_tf_4d_reshape(paired_samples);
         end
-        clean_H0_tfce(LIMO.dir);
+        clean_H0_tfce(LIMO.dir, name, 'H0_paired_samples', {'boot_table.mat'});
         save (name,'paired_samples', '-v7.3')
         LIMOPath = LIMO.dir; 
         
@@ -512,7 +512,7 @@ switch type
         if LIMO.design.bootstrap > 0
             limo_check_ppool
             boot_name = sprintf('Paired_Samples_Ttest_parameter_%d_%d_desc-H0',parameter(1),parameter(end));
-            mkdir H0;
+            if ~exist('H0','dir'), mkdir H0; end
             % create centered data to estimate H0
             if contains(LIMO.design.method,'Trimmed Mean','IgnoreCase',true)
                 data1_centered = data1 - repmat(limo_trimmed_mean(data1),[1 1 size(data1,3)]);
@@ -631,7 +631,6 @@ switch type
         else
             LIMO.design.zscore = 0;
         end
-        clean_H0_tfce(LIMO.dir);
         save(fullfile(LIMO.dir,'LIMO.mat'),'LIMO');
 
         % make design matrix and files
@@ -714,7 +713,6 @@ switch type
             LIMO.design.fullfactorial = 0;
         end
         
-        clean_H0_tfce(LIMO.dir);
         % make design matrix and files
         if strcmp(LIMO.Analysis,'Time-Frequency') || strcmp(LIMO.Analysis,'ITC')
             [LIMO.design.X, LIMO.design.nb_conditions, LIMO.design.nb_interactions,...
@@ -739,6 +737,7 @@ switch type
         close(findobj('Name','LIMO design'));
         
         if strcmpi(go,'Yes')
+            clean_H0_tfce(LIMO.dir);
             if LIMO.design.fullfactorial == 0 && LIMO.design.nb_continuous == 0
                 if strcmp(LIMO.Analysis,'Time-Frequency') || strcmp(LIMO.Analysis,'ITC')
                     data = limo_tf_4d_reshape(data);
@@ -800,11 +799,11 @@ switch type
                 index = find(LIMO.design.X(:,c));
                 data(:,:,index) = data(:,:,index) - repmat(limo_trimmed_mean(data(:,:,index)),[1 1 length(index)]);
             end
-            % reuse/extend the saved table for resume / add-more
+            % get boot table
             boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',data,LIMO.design.bootstrap);
             array      = find(~isnan(data(:,1,1))); % skip empty channels
 
-            % chunked, resumable, memory-bounded bootstrap under H0 (identical
+            % chunked, memory-bounded bootstrap under H0 (identical
             % result to the non-chunked path for the same boot_table)
             if isfield(LIMO.design,'bootstrap_chunk') && ~isempty(LIMO.design.bootstrap_chunk)
                 bopts.chunk_size = LIMO.design.bootstrap_chunk;
@@ -898,10 +897,8 @@ switch type
         
         % ------------------------------------------------
         % update the LIMO structure
-        if isfield(LIMO,'dir') && ~isempty(LIMO.dir)
+        if isfield(LIMO,'dir')
             cd(LIMO.dir)
-        else
-            LIMO.dir = pwd;
         end
         LIMO.data.Cat                = gp_vector;
         LIMO.data.Cont               = 0;
@@ -1233,10 +1230,10 @@ switch type
             % (different per gp but identical across conditions)
             disp('making random table...')
             if LIMO.design.bootstrap == 1; LIMO.design.bootstrap = 1000; end
-            % reuse/extend the saved table for resume / add-more
+            % get boot table
             boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',data(:,:,:,1),LIMO.design.bootstrap);
             
-            % compute bootstrap under H0 for F and p -- chunked, resumable and
+            % compute bootstrap under H0 for F and p -- chunked and
             % memory-bounded (identical result to the non-chunked accumulation
             % for the same boot_table). The per-bootstrap computation is the
             % same as before, in limo_boot_repanova_sub.
@@ -1305,19 +1302,5 @@ switch type
         disp('Repeated Measures ANOVA done')
 end
 warning on
-end
-
-% -------------------------------------------------------------------------
-function clean_H0_tfce(target_dir)
-if isempty(target_dir) || ~isfolder(target_dir)
-    return
-end
-for sub = {'H0', 'tfce', 'TFCE'}
-    p = fullfile(target_dir, sub{1});
-    if isfolder(p)
-        rmdir(p, 's');
-    end
-end
-end
 
 
