@@ -27,6 +27,10 @@ function [M, mask, mytitle] = limo_mstat_values(varargin)
 %
 % see limo_display_results limo_stat_values
 %
+% Reference:
+% Hemerik, J. & Goeman, J. (2018). Exact testing with random permutations.
+% TEST, 27(4), 811-825. https://doi.org/10.1007/s11749-017-0571-1
+%
 % Cyril Pernet v1 13-06-2013
 % ------------------------------
 %  Copyright (C) LIMO Team 2019
@@ -84,12 +88,14 @@ if strcmp(FileName,'R2.mat')
                     H0_F_values = squeeze(H0_R2(:,4,:)); clear H0_R2;
                 end
                 sorted_values = sort(H0_F_values,2); clear H0_F_values
-                U = round((1-p)*size(sorted_values,2));
-                mask = (M >= sorted_values(:,U));
-                for column = 1:size(M,2)
-                    tmp(column) = sum(M(column)>squeeze(sorted_values(column,:)));
+                tmp = NaN(size(M));
+                for column = 1:numel(M)
+                    if ~isnan(M(column))
+                        tmp(column) = sum(sorted_values(column,:) >= M(column));
+                    end
                 end
-                M = 1- (tmp ./ size(sorted_values,2)) ; % p values
+                M = tmp ./ size(sorted_values,2); % p values
+                mask = M <= p;
                 mytitle = sprintf('R^2 : uncorrected threshold \n based on bootstraped F values');
             catch ME
                 if strcmp(choice,'Roy')
@@ -158,12 +164,14 @@ elseif strncmp(FileName,'Condition_effect',16)
                     H0_F_values = squeeze(H0_Condition_effect(:,3,:)); clear H0_Condition_effect;
                 end
                 sorted_values = sort(H0_F_values,2); clear H0_F_values
-                U = round((1-p)*size(sorted_values,2));
-                mask = (M >= sorted_values(:,U));
-                for column = 1:size(M,2)
-                    tmp(column) = sum(M(column)>squeeze(sorted_values(column,:)));
+                tmp = NaN(size(M));
+                for column = 1:numel(M)
+                    if ~isnan(M(column))
+                        tmp(column) = sum(sorted_values(column,:) >= M(column));
+                    end
                 end
-                M = 1- (tmp ./ size(sorted_values,2)) ; % p values
+                M = tmp ./ size(sorted_values,2); % p values
+                mask = M <= p;
                 mytitle = sprintf('Condition_effect : uncorrected threshold \n based on bootstraped F values');
             catch ME
                 if strcmp(choice,'Roy')
@@ -229,12 +237,14 @@ elseif strncmp(FileName,'Covariate_effect',16)
                     H0_F_values = squeeze(H0_R2(:,4,:)); clear H0_R2;
                 end
                 sorted_values = sort(H0_F_values,2); clear H0_F_values
-                U = round((1-p)*size(sorted_values,2));
-                mask = (M >= sorted_values(:,U));
-                for column = 1:size(M,2)
-                    tmp(column) = sum(M(column)>squeeze(sorted_values(column,:)));
+                tmp = NaN(size(M));
+                for column = 1:numel(M)
+                    if ~isnan(M(column))
+                        tmp(column) = sum(sorted_values(column,:) >= M(column));
+                    end
                 end
-                M = 1- (tmp ./ size(sorted_values,2)) ; % p values
+                M = tmp ./ size(sorted_values,2); % p values
+                mask = M <= p;
                 mytitle = sprintf('R^2 : uncorrected threshold \n based on bootstraped F values');
             catch ME
                 if strcmp(choice,'Roy')
@@ -338,15 +348,16 @@ for boot=1:nboot
     maxM(boot) = max(data(:)); % collect highest value in space and time for each boot
 end
 
-U=round((1-p).*nboot);
 sortmaxM = sort(maxM); % sort bootstraps 
-maxF_th = sortmaxM(:,U); % get threshold for each parameter
-mask = squeeze(M) >= maxF_th;
+p_val = NaN(size(M,1),size(M,2));
 for row =1:size(M,1)
     for column=1:size(M,2)
-        p_val(row,column) = 1-(sum(squeeze(M(row,column)) >=sortmaxM) / nboot);
+        if ~isnan(M(row,column))
+            p_val(row,column) = sum(sortmaxM >= M(row,column)) / nboot;
+        end
     end
 end 
+mask = p_val <= p;
  
 end
 

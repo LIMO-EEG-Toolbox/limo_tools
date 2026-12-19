@@ -10,6 +10,10 @@ function [mask,pvalues]= limo_boot_threshold(values,H0_values,p)
 % OUTPUTS: mask     = significant p values
 %          pvalues  = the p values from comparing values to H0_values
 %
+% Reference:
+% Hemerik, J. & Goeman, J. (2018). Exact testing with random permutations.
+% TEST, 27(4), 811-825. https://doi.org/10.1007/s11749-017-0571-1
+%
 % Cyril Pernet
 % ------------------------------------------------------------------
 %  Copyright (C) LIMO Team 2019
@@ -17,14 +21,15 @@ function [mask,pvalues]= limo_boot_threshold(values,H0_values,p)
 tmp = NaN(size(values,1),size(values,2));
 sorted_values = sort(H0_values,3); clear H0_values;
 if all(sorted_values(:))>=0 % i.e. F values
-    U    = round((1-p)*size(sorted_values,3));
-    mask = (values >= sorted_values(:,:,U));
     for row = 1:size(values,1)
         for column = 1:size(values,2)
-            tmp(row,column) = sum(values(row,column)>squeeze(sorted_values(row,column,:)));
+            if ~isnan(values(row,column))
+                tmp(row,column) = sum(squeeze(sorted_values(row,column,:)) >= values(row,column));
+            end
         end
     end
-    pvalues = 1- (tmp ./ size(sorted_values,3)) ; % p values
+    pvalues = tmp ./ size(sorted_values,3); % p values
+    mask    = pvalues <= p;
 else % i.e. T values
     low  = round(p*size(sorted_values,3)/2);
     high = size(sorted_values,3) - low;
