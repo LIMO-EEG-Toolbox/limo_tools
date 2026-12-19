@@ -21,6 +21,7 @@ end
 %% Compute GLM and save stats files
 
 if strcmp(LIMO.design.status,'to do')
+    clean_H0_tfce(LIMO.dir);
     file = dir('*Yr.mat');    Yr    = load(file.name); Yr    = Yr.(cell2mat(fieldnames(Yr)));
     file = dir('*Yhat.mat');  Yhat  = load(file.name); Yhat  = Yhat.(cell2mat(fieldnames(Yhat)));
     file = dir('*Res.mat');   Res   = load(file.name); Res   = Res.(cell2mat(fieldnames(Res)));
@@ -385,6 +386,7 @@ if LIMO.design.bootstrap ~=0
     
     if strcmp(overwrite_H0boot,'yes')
         try
+            clean_H0_tfce(LIMO.dir);
             mkdir H0;
             fprintf('\n %%%%%%%%%%%%%%%%%%%%%%%% \n Bootstrapping GLM, ... \n %%%%%%%%%%%%%%%%%%%%%%%% \n')
             
@@ -430,7 +432,7 @@ if LIMO.design.bootstrap ~=0
             end
             
             if ~strcmpi(LIMO.Analysis,'Time-Frequency')
-                % --- non time-frequency: channel-streamed, resumable and
+                % --- non time-frequency: channel-streamed and
                 %     memory-bounded (the full [chan x ... x nboot] H0 arrays
                 %     are never held in RAM; one limo_glm_boot call per channel
                 %     reproduces the non-chunked behaviour) ---

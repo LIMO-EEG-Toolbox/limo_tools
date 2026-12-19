@@ -475,6 +475,7 @@ if isempty(handles.dir) && ...
             go = 0;
             return;
         else
+            clean_H0_tfce(pwd);
             handles.dir = pwd; go = 1; %#ok<*NASGU>
         end
     else
@@ -515,6 +516,7 @@ else
             go = 0;
             return;
         else
+            clean_H0_tfce(handles.dir);
             go = 1;
         end
     else

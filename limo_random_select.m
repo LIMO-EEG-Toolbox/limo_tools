@@ -464,6 +464,7 @@ if strcmpi(stattest,'one sample t-test') || strcmpi(stattest,'regression')
             else
                 LIMO.design.method = 'Mean';
             end
+            clean_H0_tfce(LIMO.dir);
             save(fullfile(LIMO.dir,'LIMO.mat'),'LIMO');
             save(fullfile(LIMO.dir,'Yr.mat'),'Yr','-v7.3');
             tmpname = limo_random_robust(1,fullfile(LIMO.dir,'Yr.mat'),...
@@ -669,6 +670,7 @@ elseif strcmpi(stattest,'two-samples t-test')
         LIMO.data.size4D = [size(tmp_data1,1) size(tmp_data1,2) size(tmp_data1,3) 5];
     end
 
+    clean_H0_tfce(LIMO.dir);
     Y1r = tmp_data1; save Y1r Y1r, clear Y1r
     Y2r = tmp_data2; save Y2r Y2r, clear Y2r
     LIMO.design.method = 'Yuen t-test (Trimmed means)'; save LIMO LIMO
@@ -918,6 +920,7 @@ elseif strcmpi(stattest,'paired t-test')
         LIMO.data.size3D = [size(tmp_data1,1) size(tmp_data1,2)*size(tmp_data1,3) 5];
         LIMO.data.size4D = [size(tmp_data1,1) size(tmp_data1,2) size(tmp_data1,3) 5];
     end
+    clean_H0_tfce(LIMO.dir);
     save(fullfile(LIMO.dir,'LIMO.mat'),'LIMO')
 
     Y1r = tmp_data1; save Y1r Y1r, clear Y1r

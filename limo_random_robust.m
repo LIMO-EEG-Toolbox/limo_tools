@@ -199,6 +199,7 @@ switch type
         if strcmp(LIMO.Analysis,'Time-Frequency') ||  strcmp(LIMO.Analysis,'ITC')
             one_sample = limo_tf_4d_reshape(one_sample);
         end
+        clean_H0_tfce(LIMO.dir, name, 'H0_one_sample', {'boot_table.mat'});
         save (name,'one_sample', '-v7.3')
         LIMOPath = LIMO.dir;
         
@@ -206,50 +207,40 @@ switch type
         % Bootstrap
         if LIMO.design.bootstrap > 0
             limo_check_ppool
-            bootex = 1;
             boot_name = sprintf('One_Sample_Ttest_parameter_%g_desc-H0',parameter);
-            if exist(['H0', filesep, boot_name, '.mat'], 'file') && usejava('desktop')
-                answer = questdlg('a boostrap file already exist - overwrite?','data check','Yes','No','Yes');
-                if ~strcmp(answer,'Yes')
-                    bootex = 0;
+            if ~exist('H0','dir'), mkdir H0; end
+            % create centered data to estimate H0
+            if strcmpi(LIMO.design.method,'Trimmed Mean')
+                centered_data = data - repmat(limo_trimmed_mean(data),[1 1 size(data,3)]);
+                trimmed = true;
+            elseif any(strcmpi(LIMO.design.method,{'Weighted mean','Mean'}))
+                if strcmpi(LIMO.design.method,{'Weighted mean'})
+                    W = LIMO.design.weight.local;
+                    data = data.*repmat(size(data,2),W); % weights are channel*subjects repeat over time
                 end
+                centered_data = data - repmat(nanmean(data,3),[1 1 size(data,3)]);
+                trimmed = false;
+            else % strcmpi(LIMO.design.method,'Mean')
+                centered_data = data - repmat(nanmean(data,3),[1 1 size(data,3)]);
             end
-            
-            if bootex == 1
-                if ~exist('H0','dir'), mkdir H0; end
-                % create centered data to estimate H0
-                if strcmpi(LIMO.design.method,'Trimmed Mean')
-                    centered_data = data - repmat(limo_trimmed_mean(data),[1 1 size(data,3)]);
-                    trimmed = true;
-               elseif any(strcmpi(LIMO.design.method,{'Weighted mean','Mean'}))
-                    if strcmpi(LIMO.design.method,{'Weighted mean'})
-                        W = LIMO.design.weight.local;
-                        data = data.*repmat(size(data,2),W); % weights are channel*subjects repeat over time
-                    end
-                    centered_data = data - repmat(nanmean(data,3),[1 1 size(data,3)]);
-                    trimmed = false;
-                else % strcmpi(LIMO.design.method,'Mean')
-                    centered_data = data - repmat(nanmean(data,3),[1 1 size(data,3)]);
-                end
-                % get boot table (reuse/extend if present)
-                boot_table = limo_boot_table_get(fullfile('H0','boot_table.mat'),'boot_table',data,LIMO.design.bootstrap);
+            % get boot table
+            boot_table = limo_boot_table_get(fullfile('H0','boot_table.mat'),'boot_table',data,LIMO.design.bootstrap);
 
-                % chunked, resumable, memory-bounded bootstrap under H0 (identical
-                % result to the non-chunked path for the same boot_table)
-                if isfield(LIMO.design,'bootstrap_chunk') && ~isempty(LIMO.design.bootstrap_chunk)
-                    bopts.chunk_size = LIMO.design.bootstrap_chunk;
-                else
-                    bopts = struct;
-                end
-                chanfun = @(ch,br) limo_boot_onesample_channel(centered_data,boot_table,ch,br,trimmed);
-                limo_bootstrap_chunked(fullfile(LIMO.dir,'H0',[boot_name '.mat']), 'H0_one_sample', ...
-                    [size(data,1) size(data,2) 2 LIMO.design.bootstrap], (1:size(data,1))', LIMO.design.bootstrap, chanfun, bopts);
+            % chunked, memory-bounded bootstrap under H0 (identical
+            % result to the non-chunked path for the same boot_table)
+            if isfield(LIMO.design,'bootstrap_chunk') && ~isempty(LIMO.design.bootstrap_chunk)
+                bopts.chunk_size = LIMO.design.bootstrap_chunk;
+            else
+                bopts = struct;
+            end
+            chanfun = @(ch,br) limo_boot_onesample_channel(centered_data,boot_table,ch,br,trimmed);
+            limo_bootstrap_chunked(fullfile(LIMO.dir,'H0',[boot_name '.mat']), 'H0_one_sample', ...
+                [size(data,1) size(data,2) 2 LIMO.design.bootstrap], (1:size(data,1))', LIMO.design.bootstrap, chanfun, bopts);
 
-                if strcmp(LIMO.Analysis,'Time-Frequency') ||  strcmp(LIMO.Analysis,'ITC')
-                    tmpH = load(fullfile(LIMO.dir,'H0',[boot_name '.mat']));
-                    H0_one_sample = limo_tf_5d_reshape(tmpH.H0_one_sample); clear tmpH
-                    save (['H0', filesep, boot_name],'H0_one_sample','-v7.3');
-                end
+            if strcmp(LIMO.Analysis,'Time-Frequency') ||  strcmp(LIMO.Analysis,'ITC')
+                tmpH = load(fullfile(LIMO.dir,'H0',[boot_name '.mat']));
+                H0_one_sample = limo_tf_5d_reshape(tmpH.H0_one_sample); clear tmpH
+                save (['H0', filesep, boot_name],'H0_one_sample','-v7.3');
             end
         end
         
@@ -357,6 +348,7 @@ switch type
         if strcmp(LIMO.Analysis,'Time-Frequency') ||  strcmp(LIMO.Analysis,'ITC')
             two_samples = limo_tf_4d_reshape(two_samples);
         end
+        clean_H0_tfce(LIMO.dir, name, 'H0_two_samples', {'boot_table1.mat', 'boot_table2.mat'});
         save (name,'two_samples', '-v7.3')
         LIMOPath = LIMO.dir;
         
@@ -364,45 +356,35 @@ switch type
         % compute the null
         if LIMO.design.bootstrap > 0
             limo_check_ppool
-            bootex = 1;
             boot_name = sprintf('Two_Samples_Ttest_parameter_%g_%g_desc-H0',parameter);
-            if exist(['H0', filesep, boot_name, '.mat'], 'file') && usejava('desktop')
-                answer = questdlg('a boostrap file already exist - overwrite?','data check','Yes','No','Yes');
-                if ~strcmp(answer,'Yes')
-                    bootex = 0;
-                end
+            if ~exist('H0','dir'), mkdir H0; end
+            % create centered data to estimate H0
+            if robust
+                data1_centered = data1 - repmat(limo_trimmed_mean(data1),[1 1 size(data1,3)]);
+                data2_centered = data2 - repmat(limo_trimmed_mean(data2),[1 1 size(data2,3)]);
+            else % if strcmpi(LIMO.design.method,'Mean')
+                data1_centered = data1 - repmat(nanmean(data1,3),[1 1 size(data1,3)]);
+                data2_centered = data2 - repmat(nanmean(data2,3),[1 1 size(data2,3)]);
             end
-            
-            if bootex == 1
-                if ~exist('H0','dir'), mkdir H0; end
-                % create centered data to estimate H0
-                if robust
-                    data1_centered = data1 - repmat(limo_trimmed_mean(data1),[1 1 size(data1,3)]);
-                    data2_centered = data2 - repmat(limo_trimmed_mean(data2),[1 1 size(data2,3)]);
-                else % if strcmpi(LIMO.design.method,'Mean')
-                    data1_centered = data1 - repmat(nanmean(data1,3),[1 1 size(data1,3)]);
-                    data2_centered = data2 - repmat(nanmean(data2,3),[1 1 size(data2,3)]);
-                end
-                % get boot tables (one per group; reuse/extend if present)
-                boot_table1 = limo_boot_table_get(fullfile('H0','boot_table1.mat'),'boot_table1',data1,LIMO.design.bootstrap);
-                boot_table2 = limo_boot_table_get(fullfile('H0','boot_table2.mat'),'boot_table2',data2,LIMO.design.bootstrap);
+            % get boot tables (one per group)
+            boot_table1 = limo_boot_table_get(fullfile('H0','boot_table1.mat'),'boot_table1',data1,LIMO.design.bootstrap);
+            boot_table2 = limo_boot_table_get(fullfile('H0','boot_table2.mat'),'boot_table2',data2,LIMO.design.bootstrap);
 
-                % chunked, resumable, memory-bounded bootstrap under H0 (identical
-                % result to the non-chunked path for the same boot tables)
-                if isfield(LIMO.design,'bootstrap_chunk') && ~isempty(LIMO.design.bootstrap_chunk)
-                    bopts.chunk_size = LIMO.design.bootstrap_chunk;
-                else
-                    bopts = struct;
-                end
-                chanfun = @(ch,br) limo_boot_twosample_channel(data1_centered,data2_centered,boot_table1,boot_table2,ch,br,robust);
-                limo_bootstrap_chunked(fullfile(LIMO.dir,'H0',[boot_name '.mat']), 'H0_two_samples', ...
-                    [size(data1,1) size(data1,2) 2 LIMO.design.bootstrap], array, LIMO.design.bootstrap, chanfun, bopts);
+            % chunked, memory-bounded bootstrap under H0 (identical
+            % result to the non-chunked path for the same boot tables)
+            if isfield(LIMO.design,'bootstrap_chunk') && ~isempty(LIMO.design.bootstrap_chunk)
+                bopts.chunk_size = LIMO.design.bootstrap_chunk;
+            else
+                bopts = struct;
+            end
+            chanfun = @(ch,br) limo_boot_twosample_channel(data1_centered,data2_centered,boot_table1,boot_table2,ch,br,robust);
+            limo_bootstrap_chunked(fullfile(LIMO.dir,'H0',[boot_name '.mat']), 'H0_two_samples', ...
+                [size(data1,1) size(data1,2) 2 LIMO.design.bootstrap], array, LIMO.design.bootstrap, chanfun, bopts);
 
-                if strcmp(LIMO.Analysis,'Time-Frequency') ||  strcmp(LIMO.Analysis,'ITC')
-                    tmpH = load(fullfile(LIMO.dir,'H0',[boot_name '.mat']));
-                    H0_two_samples = limo_tf_5d_reshape(tmpH.H0_two_samples); clear tmpH
-                    save (['H0', filesep, boot_name],'H0_two_samples','-v7.3');
-                end
+            if strcmp(LIMO.Analysis,'Time-Frequency') ||  strcmp(LIMO.Analysis,'ITC')
+                tmpH = load(fullfile(LIMO.dir,'H0',[boot_name '.mat']));
+                H0_two_samples = limo_tf_5d_reshape(tmpH.H0_two_samples); clear tmpH
+                save (['H0', filesep, boot_name],'H0_two_samples','-v7.3');
             end
         end % closes if LIMO.design.bootstrap > 0
 
@@ -521,59 +503,46 @@ switch type
         if strcmp(LIMO.Analysis,'Time-Frequency') ||  strcmp(LIMO.Analysis,'ITC')
             paired_samples = limo_tf_4d_reshape(paired_samples);
         end
+        clean_H0_tfce(LIMO.dir, name, 'H0_paired_samples', {'boot_table.mat'});
         save (name,'paired_samples', '-v7.3')
         LIMOPath = LIMO.dir; 
         
         % ------------------------------------------------
         if LIMO.design.bootstrap > 0
             limo_check_ppool
-            bootex = 1;
             boot_name = sprintf('Paired_Samples_Ttest_parameter_%d_%d_desc-H0',parameter(1),parameter(end));
-            if exist(['H0', filesep, boot_name, '.mat'], 'file') && usejava('desktop')
-                answer = questdlg('a boostrap file already exist - overwrite?','data check','Yes','No','Yes');
-                if ~strcmp(answer,'Yes')
-                    bootex = 0;
-                end
+            if ~exist('H0','dir'), mkdir H0; end
+            % create centered data to estimate H0
+            if contains(LIMO.design.method,'Trimmed Mean','IgnoreCase',true)
+                data1_centered = data1 - repmat(limo_trimmed_mean(data1),[1 1 size(data1,3)]);
+                data2_centered = data2 - repmat(limo_trimmed_mean(data2),[1 1 size(data2,3)]);
+                trimmed = true;
+            elseif contains(LIMO.design.method,'Weighted Mean','IgnoreCase',true)
+                W              = reshape(LIMO.design.weight.local, size(data1,1), 1, size(data1,3));
+                data1_centered = (data1.*W) - repmat(nanmean((data1.*W),3),[1 1 size(data1,3)]);
+                data2_centered = (data2.*W) - repmat(nanmean((data2.*W),3),[1 1 size(data2,3)]);
+            else  % if strcmpi(LIMO.design.method,'Mean')
+                data1_centered = data1 - repmat(nanmean(data1,3),[1 1 size(data1,3)]);
+                data2_centered = data2 - repmat(nanmean(data2,3),[1 1 size(data2,3)]);
+                trimmed = false;
             end
-            
-            if bootex == 1
-                if ~exist('H0','dir'), mkdir H0; end
-                % create centered data to estimate H0
-                if contains(LIMO.design.method,'Trimmed Mean','IgnoreCase',true)
-                    data1_centered = data1 - repmat(limo_trimmed_mean(data1),[1 1 size(data1,3)]);
-                    data2_centered = data2 - repmat(limo_trimmed_mean(data2),[1 1 size(data2,3)]);
-                    trimmed = true;
-                elseif contains(LIMO.design.method,'Weighted Mean','IgnoreCase',true)
-                    W              = reshape(LIMO.design.weight.local, size(data1,1), 1, size(data1,3));
-                    data1_centered = (data1.*W) - repmat(nanmean((data1.*W),3),[1 1 size(data1,3)]);
-                    data2_centered = (data2.*W) - repmat(nanmean((data2.*W),3),[1 1 size(data2,3)]);                    
-                else  % if strcmpi(LIMO.design.method,'Mean')
-                    data1_centered = data1 - repmat(nanmean(data1,3),[1 1 size(data1,3)]);
-                    data2_centered = data2 - repmat(nanmean(data2,3),[1 1 size(data2,3)]);
-                    trimmed = false;
-                end
-                % get boot table -- reuse/extend the saved table if present so
-                % a resumed or extended run keeps the same earlier resampling
-                boot_table = limo_boot_table_get(fullfile('H0','boot_table.mat'),'boot_table',data1,LIMO.design.bootstrap);
+            % get boot table
+            boot_table = limo_boot_table_get(fullfile('H0','boot_table.mat'),'boot_table',data1,LIMO.design.bootstrap);
 
-                % chunked, resumable, memory-bounded bootstrap under H0.
-                % Identical result to the non-chunked path for the same
-                % boot_table; only one chunk is held in memory and each chunk
-                % is checkpointed so the run can resume after a crash.
-                if isfield(LIMO.design,'bootstrap_chunk') && ~isempty(LIMO.design.bootstrap_chunk)
-                    bopts.chunk_size = LIMO.design.bootstrap_chunk;
-                else
-                    bopts = struct;
-                end
-                chanfun = @(ch,br) limo_boot_paired_channel(data1_centered,data2_centered,boot_table,ch,br,trimmed);
-                limo_bootstrap_chunked(fullfile(LIMO.dir,'H0',[boot_name '.mat']), 'H0_paired_samples', ...
-                    [size(data1,1) size(data1,2) 2 LIMO.design.bootstrap], array, LIMO.design.bootstrap, chanfun, bopts);
+            % chunked, memory-bounded bootstrap under H0
+            if isfield(LIMO.design,'bootstrap_chunk') && ~isempty(LIMO.design.bootstrap_chunk)
+                bopts.chunk_size = LIMO.design.bootstrap_chunk;
+            else
+                bopts = struct;
+            end
+            chanfun = @(ch,br) limo_boot_paired_channel(data1_centered,data2_centered,boot_table,ch,br,trimmed);
+            limo_bootstrap_chunked(fullfile(LIMO.dir,'H0',[boot_name '.mat']), 'H0_paired_samples', ...
+                [size(data1,1) size(data1,2) 2 LIMO.design.bootstrap], array, LIMO.design.bootstrap, chanfun, bopts);
 
-                if strcmp(LIMO.Analysis,'Time-Frequency') ||  strcmp(LIMO.Analysis,'ITC')
-                    tmpH = load(fullfile(LIMO.dir,'H0',[boot_name '.mat']));
-                    H0_paired_samples = limo_tf_5d_reshape(tmpH.H0_paired_samples); clear tmpH
-                    save (['H0', filesep, boot_name],'H0_paired_samples','-v7.3');
-                end
+            if strcmp(LIMO.Analysis,'Time-Frequency') ||  strcmp(LIMO.Analysis,'ITC')
+                tmpH = load(fullfile(LIMO.dir,'H0',[boot_name '.mat']));
+                H0_paired_samples = limo_tf_5d_reshape(tmpH.H0_paired_samples); clear tmpH
+                save (['H0', filesep, boot_name],'H0_paired_samples','-v7.3');
             end
         end % closes if LIMO.design.bootstrap > 0
         
@@ -767,6 +736,7 @@ switch type
         close(findobj('Name','LIMO design'));
         
         if strcmpi(go,'Yes')
+            clean_H0_tfce(LIMO.dir);
             if LIMO.design.fullfactorial == 0 && LIMO.design.nb_continuous == 0
                 if strcmp(LIMO.Analysis,'Time-Frequency') || strcmp(LIMO.Analysis,'ITC')
                     data = limo_tf_4d_reshape(data);
@@ -828,11 +798,11 @@ switch type
                 index = find(LIMO.design.X(:,c));
                 data(:,:,index) = data(:,:,index) - repmat(limo_trimmed_mean(data(:,:,index)),[1 1 length(index)]);
             end
-            % reuse/extend the saved table for resume / add-more
+            % get boot table
             boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',data,LIMO.design.bootstrap);
             array      = find(~isnan(data(:,1,1))); % skip empty channels
 
-            % chunked, resumable, memory-bounded bootstrap under H0 (identical
+            % chunked, memory-bounded bootstrap under H0 (identical
             % result to the non-chunked path for the same boot_table)
             if isfield(LIMO.design,'bootstrap_chunk') && ~isempty(LIMO.design.bootstrap_chunk)
                 bopts.chunk_size = LIMO.design.bootstrap_chunk;
@@ -1055,6 +1025,7 @@ switch type
                     return
                 end
             end
+            clean_H0_tfce(LIMO.dir);
             save(fullfile(LIMO.dir,'LIMO.mat'),'LIMO');
             
             % do the analysis
@@ -1217,14 +1188,7 @@ switch type
         % ---------------------
         if LIMO.design.bootstrap > 0
             limo_check_ppool
-            boot_files = dir(fullfile(LIMO.dir,'H0'));
-            if ~isempty(boot_files) && usejava('desktop')
-                answer = questdlg('a boostrap file already exist - overwrite?','data check','Yes','No','Yes');
-                if strcmp(answer,'No')
-                    return
-                end
-            end
-            
+            clean_H0_tfce(LIMO.dir);
             % create files to store bootstrap under H1 and H0
             mkdir(fullfile(LIMO.dir,'H0'))
             disp('making bootstrap files ...')
@@ -1265,10 +1229,10 @@ switch type
             % (different per gp but identical across conditions)
             disp('making random table...')
             if LIMO.design.bootstrap == 1; LIMO.design.bootstrap = 1000; end
-            % reuse/extend the saved table for resume / add-more
+            % get boot table
             boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',data(:,:,:,1),LIMO.design.bootstrap);
             
-            % compute bootstrap under H0 for F and p -- chunked, resumable and
+            % compute bootstrap under H0 for F and p -- chunked and
             % memory-bounded (identical result to the non-chunked accumulation
             % for the same boot_table). The per-bootstrap computation is the
             % same as before, in limo_boot_repanova_sub.
