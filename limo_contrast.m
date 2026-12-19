@@ -301,20 +301,9 @@ switch type
                             E = diag(squeeze(Res(channel,freq,:,:))*squeeze(Res(channel,freq,:,:))');
                             ess(channel,freq,:,1:size(C,1)) = (C*squeeze(Betas(channel,freq,:,:))')' ;
                             ess(channel,freq,:,end-3)       = E/dfe(channel,freq);
-                            if rank(diag(C)) == 1
-                                df = 1;
-                            else
-                                df = rank(diag(C)) - 1;
-                            end
-                            ess(channel,freq,:,end-2) = df;
-                            
-                            c  = zeros(length(C));
-                            C0 = eye(size(c,1)) - diag(C)*pinv(diag(C));
                             WX = X.*repmat(squeeze(LIMO.design.weights(channel,freq,:)),1,size(X,2));
-                            R  = eye(size(Y,4)) - (WX*pinv(WX));
-                            X0 = X*C0;
-                            R0 = eye(size(Y,4)) - (X0*pinv(X0));
-                            M  = R0 - R;
+                            [M, df] = f_contrast_projection(WX, C);
+                            ess(channel,freq,:,end-2) = df;
                             H  = (squeeze(Betas(channel,freq,:,:))*X'*M*X*squeeze(Betas(channel,freq,:,:))');
                             ess(channel,freq,:,end-1) = (diag(H)/df)./(E/dfe(channel,freq));  % F value
                             ess(channel,freq,:,end)   = 1 - fcdf(ess(channel,freq,:,end-1), df, dfe(channel,freq)); % p value
@@ -382,38 +371,25 @@ switch type
                         if sum(squeeze(Res(channel,1,:))) ~= 0 && ~isnan(sum(squeeze(Res(channel,1,:))))
                             E = diag(squeeze(Res(channel,:,:))*squeeze(Res(channel,:,:))');
                             ess(channel,:,1:size(C,1)) = (C*squeeze(Betas(channel,:,:))')' ;
-                            if rank(diag(C)) == 1
-                                df = 1;
-                            else
-                                df = rank(diag(C)) - 1;
-                            end
-                            ess(channel,:,end-2) = df;
-                            
-                            c  = zeros(length(C));
-                            C0 = eye(size(c,1)) - (diag(C)*pinv(diag(C)));
                             if strcmpi(LIMO.design.method,'OLS') || strcmpi(LIMO.design.method,'WLS')
                                 if strcmpi(LIMO.design.method,'WLS')
                                     WX = X.*repmat(squeeze(LIMO.design.weights(channel,:)'),1,size(X,2));
                                 else
                                     WX = X;
                                 end
-                                R  = eye(size(Y,3)) - (WX*pinv(WX));
-                                X0 = X*C0;
-                                R0 = eye(size(Y,3)) - (X0*pinv(X0));
-                                M  = R0 - R;
+                                [M, df] = f_contrast_projection(WX, C);
                                 H  = (squeeze(Betas(channel,:,:))*X'*M*X*squeeze(Betas(channel,:,:))');
                                 ess(channel,:,end-3) = E/dfe(channel);
+                                ess(channel,:,end-2) = df;
                                 ess(channel,:,end-1) = (diag(H)/df)./(E/dfe(channel));  % F value
                                 ess(channel,:,end)   = 1 - fcdf(ess(channel,:,end-1), df, dfe(channel)); % p value
                             else % IRLS
                                 for frame = 1:size(Betas,2)
                                     WX = X.*repmat(squeeze(LIMO.design.weights(channel,frame,:)),1,size(X,2));
-                                    R  = eye(size(Y,3)) - (WX*pinv(WX));
-                                    X0 = X*C0;
-                                    R0 = eye(size(Y,3)) - (X0*pinv(X0));
-                                    M  = R0 - R;
+                                    [M, df] = f_contrast_projection(WX, C);
                                     H  = (squeeze(Betas(channel,frame,:))'*X'*M*X*squeeze(Betas(channel,frame,:)));
                                     ess(channel,:,end-3) = E(frame)/dfe(channel);
+                                    ess(channel,frame,end-2) = df;
                                     ess(channel,frame,end-1) = (H/df)./(E(frame)/dfe(channel));  % F value
                                     ess(channel,frame,end)   = 1 - fcdf(ess(channel,frame,end-1), df, dfe(channel)); % p value
                                 end
@@ -574,25 +550,10 @@ switch type
                             % ----------
                         else
                             E = (Y'*R*Y);
-                            if isvector(C)
-                                c = zeros(length(C));
-                                for n=1:length(C)
-                                    c(n,n) = C(n);
-                                end
-                            else
-                                c = C;
-                            end                           
-                            C0 = eye(size(c,2)) - c*pinv(c);
-                            X0 = WX*C0;
-                            R0 = eye(size(Y,1)) - (X0*pinv(X0));
-                            M  = R0 - R;
+                            [M, df] = f_contrast_projection(WX, C, R);
                             H  = (squeeze(Betas(channel,:,:,B))*X'*M*X*squeeze(Betas(channel,:,:,B))');
-                            df = rank(c) - 1;
-                            if df == 0
-                                df = 1;
-                            end
                             H0_ess(channel,:,1,B) = (diag(H)/df)./(diag(E)/dfe(channel));  % F value
-                            H0_ess(channel,:,2,B) = 1 - fcdf(H0_ess(channel,:,1,B), rank(c)-1, dfe(channel));   % p value
+                            H0_ess(channel,:,2,B) = 1 - fcdf(H0_ess(channel,:,1,B), df, dfe(channel));   % p value
                         end
                                                 
                     else % -------- IRLS ------------
@@ -634,25 +595,10 @@ switch type
                                 % ----------
                             else
                                 E = (Y(:,frame)'*R*Y(:,frame));
-                                if isvector(C)
-                                    c = zeros(length(C));
-                                    for n=1:length(C)
-                                        c(n,n) = C(n);
-                                    end
-                                else
-                                    c = C;
-                                end
-                                C0 = eye(size(c,2)) - c*pinv(c);
-                                X0 = WX*C0;
-                                R0 = eye(size(Y,1)) - (X0*pinv(X0));
-                                M = R0 - R;
+                                [M, df] = f_contrast_projection(WX, C, R);
                                 H = squeeze(Betas(channel,frame,:,B))'*X'*M*X*squeeze(Betas(channel,frame,:,B));
-                                df = rank(c) - 1;
-                                if df == 0
-                                    df = 1;
-                                end
                                 H0_ess(channel,frame,1,B) = (diag(H)/df)./(diag(E)/dfe);  % F value
-                                H0_ess(channel,frame,2,B) = 1 - fcdf(H0_ess(channel,frame,end-1,B), rank(c)-1, dfe);   % p value
+                                H0_ess(channel,frame,2,B) = 1 - fcdf(H0_ess(channel,frame,end-1,B), df, dfe);   % p value
                             end
                         end
                     end
@@ -1026,3 +972,16 @@ switch type
 end
 save(fullfile(LIMO.dir,'LIMO.mat'),'LIMO');
 
+function [M, df] = f_contrast_projection(WX, C, R)
+if nargin < 3
+    R = eye(size(WX,1)) - (WX*pinv(WX));
+end
+C0  = null(double(C));
+X0  = WX*C0;
+R0  = eye(size(WX,1)) - (X0*pinv(X0));
+M   = R0 - R;
+tol = max(size(WX)) * eps(norm(WX));
+df  = rank(WX, tol) - rank(X0, tol);
+if df <= 0
+    df = NaN;
+end
