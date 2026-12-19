@@ -329,6 +329,8 @@ switch type
         if ~isfield(LIMO.design,'method')
             LIMO.design.method = 'Trimmed Mean';
         end
+        robust = contains(LIMO.design.method,'Trimmed Mean','IgnoreCase',true) || ...
+            contains(LIMO.design.method,'Welch','IgnoreCase',true);
        % ------------------------------------------------
         % make a two_samples file per parameter (channels, frames, [mean value, se, df, t, p])
         two_samples = NaN(size(data1,1), size(data1,2),5);
@@ -340,7 +342,7 @@ switch type
             fprintf('analyse parameter %g channel %g',parameter, channel); disp(' ');
             tmp = data1(channel,:,:); Y1 = tmp(1,:,find(~isnan(tmp(1,1,:)))); clear tmp
             tmp = data2(channel,:,:); Y2 = tmp(1,:,find(~isnan(tmp(1,1,:)))); clear tmp
-            if contains(LIMO.design.method,'Trimmed Mean','IgnoreCase',true)
+            if robust
                 [two_samples(channel,:,4),two_samples(channel,:,1),two_samples(channel,:,2),...
                     ~,two_samples(channel,:,5),~,two_samples(channel,:,3)]=limo_yuen_ttest(Y1,Y2);
             else % if strcmpi(LIMO.design.method,'Mean')
@@ -374,15 +376,12 @@ switch type
             if bootex == 1
                 if ~exist('H0','dir'), mkdir H0; end
                 % create centered data to estimate H0
-                if contains(LIMO.design.method,'Trimmed Mean','IgnoreCase',true) || ...
-                            contains(LIMO.design.method,'Welch','IgnoreCase',true)
+                if robust
                     data1_centered = data1 - repmat(limo_trimmed_mean(data1),[1 1 size(data1,3)]);
                     data2_centered = data2 - repmat(limo_trimmed_mean(data2),[1 1 size(data2,3)]);
-                    robust = true;
                 else % if strcmpi(LIMO.design.method,'Mean')
                     data1_centered = data1 - repmat(nanmean(data1,3),[1 1 size(data1,3)]);
                     data2_centered = data2 - repmat(nanmean(data2,3),[1 1 size(data2,3)]);
-                    robust = false;
                 end
                 % get boot tables (one per group; reuse/extend if present)
                 boot_table1 = limo_boot_table_get(fullfile('H0','boot_table1.mat'),'boot_table1',data1,LIMO.design.bootstrap);
