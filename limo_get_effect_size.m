@@ -151,7 +151,7 @@ elseif contains(LIMO.design.name,'regression','IgnoreCase',true) && ~contains(LI
                 contains(filename,'Covariate')
             if size(LIMO.model.continuous_df,1) == size(stats,1) && size(stats,1) > 1
                 A = LIMO.model.continuous_df(:,1).*stats; % WLS/IRLS: one row [df dfe] per channel
-                B = A+LIMO.model.continuous_df(:,2:end);
+                B = A+LIMO.model.continuous_df(:,2);
             else
                 A = LIMO.model.continuous_df(1)*stats;
                 B = (A+repmat(LIMO.model.continuous_df(2),size(A,1),size(A,2)));
@@ -173,7 +173,7 @@ elseif contains(LIMO.design.name,'regression','IgnoreCase',true) && ~contains(LI
                 elseif contains(filename,'covariate','IgnoreCase',true)
                     if size(LIMO.model.continuous_df,1) == size(stats,1) && size(stats,1) > 1
                         A   = LIMO.model.continuous_df(:,1).*stats; % WLS/IRLS: one row [df dfe] per channel
-                        B   = A+LIMO.model.continuous_df(:,2:end);
+                        B   = A+LIMO.model.continuous_df(:,2);
                     else
                         A   = LIMO.model.continuous_df(1).*stats;
                         B   = A+repmat(LIMO.model.continuous_df(2),size(A,1),size(A,2));
