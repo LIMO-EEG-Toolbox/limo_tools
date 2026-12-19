@@ -44,6 +44,12 @@ if percent == 50
     error('limo_trimci:InvalidPercent', 'PERCENT cannot be 50, use a method for medians instead.');
 end
 
+% guard: the trimming below sorts the data, so a NaN would sit in the upper
+% tail and be counted as an observation - callers must remove NaN first
+if any(isnan(data(:)))
+    error('limo_trimci:NaNInput', 'DATA contains NaN: remove missing observations (e.g. subjects without that channel) before calling limo_trimci.');
+end
+
 %% ttest
 % assumes there are no NaNs in the data
 
