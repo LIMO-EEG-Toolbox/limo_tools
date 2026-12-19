@@ -43,9 +43,14 @@ array = intersect(find(~isnan(Y1r(:,1,1))),find(~isnan(Y2r(:,1,1))));  % get com
 for channel = length(array):-1:1
     % z transform using the median
     Z1                   = squeeze(Y1r(channel,:,:));
+    Z1                   = Z1(:,~all(isnan(Z1),1)); % remove the trials padded with NaN
     Z1                   = abs(Z1 - repmat(median(Z1,2),[1 size(Z1,2)]));
     Z1(Z1==0)            = min(Z1(:)); % if exactly 0 use min
     Z2                   = squeeze(Y2r(channel,:,:));
+    Z2                   = Z2(:,~all(isnan(Z2),1)); 
+    if isempty(Z1) || isempty(Z2)
+        continue % channel missing in one data set, stays NaN
+    end
     Z2                   = abs(Z2 - repmat(median(Z2,2),[1 size(Z2,2)]));
     Z2(Z2==0)            = min(Z2(:)); 
     % GLM
@@ -80,6 +85,7 @@ end
 
 
 %% output
+stats = dataout; % [channels * frames * F/p] for the figure, also in time frequency
 if istf == 1
     dataout = limo_tf_4d_reshape(dataout);
 end
@@ -89,8 +95,8 @@ if nargout == 0
 end
 
 hfig = figure;
-mask = (squeeze(dataout(:,:,2)) <= 0.05);
-toplot = squeeze(dataout(:,:,1));
+mask = (stats(:,:,2) <= 0.05);
+toplot = stats(:,:,1);
 imagesc(toplot.*mask);
 xlabel('frames'); ylabel('channels')
 toplot(mask==0)=NaN;
