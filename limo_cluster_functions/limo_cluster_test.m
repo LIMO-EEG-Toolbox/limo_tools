@@ -29,6 +29,15 @@ function [mask, pval, maxval, maxclustersum_th] = limo_cluster_test(ori_f,ori_p,
 if nargin<5; alphav=.05;  end
 if nargin<4; minnbchan=2; end
 
+% guard: the 3rd input is the vector of cluster mass maxima under H0 (one
+% value per bootstrap), not the bootstrap maps themselves
+if ~isvector(boot_maxclustersum)
+    error('limo_cluster_test:InvalidInput', 'boot_maxclustersum must be a vector of maxima under H0 (one per bootstrap), not a %s array of bootstrap maps.', mat2str(size(boot_maxclustersum)));
+end
+if ~isequal(size(ori_f),size(ori_p))
+    error('limo_cluster_test:InvalidInput', 'ori_f and ori_p must have the same size.');
+end
+
 % find clusters in the observed data
 [posclusterslabelmat,nposclusters] = limo_findcluster(ori_p<=alphav,channeighbstructmat,minnbchan);
 
