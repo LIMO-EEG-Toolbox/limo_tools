@@ -5,8 +5,7 @@ function limo_glm_bootstrap_chunked(LIMO, Yr, X, array, boot_table, nboot, subna
 % call (exactly as limo_glm_handling), checkpointed to disk, and its slice
 % written into the H0 files with a low-memory matfile writer -- so the full
 % [channels x frames x ... x nboot] arrays are never held in RAM. The
-% bootstrap is chunked by CHANNEL (not by bootstrap) because limo_glm_boot
-% re-draws the null on every call (limo_glm_null uses randperm); calling it
+% bootstrap is chunked by CHANNEL (not by bootstrap): calling limo_glm_boot
 % once per channel reproduces the non-chunked behaviour, and a crashed run
 % can resume from the last completed channel.
 %
