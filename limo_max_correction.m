@@ -51,11 +51,22 @@ parfor boot=1:nboot
 end
 
 % get threshold
-maxM(maxM==Inf) = [];
+% infinite maxima are draws of the null distribution like any other (e.g. a
+% resample with zero winsorized variance and a non zero trimmed mean in
+% limo_trimci): they are kept, because deleting them and dividing by the
+% number of finite draws lowers the threshold and the p-values
+ninf            = sum(maxM==Inf);
 sortmaxM        = sort(maxM); 
 nboot           = length(sortmaxM);
 U               = round((1-p).*nboot);
 max_th          = sortmaxM(U);
+if ninf > 0
+    msg = sprintf('%g of %g bootstrap maxima are infinite (zero variance in the resampled statistic, e.g. zero winsorized variance with few subjects or discrete data). They are kept in the null distribution.',ninf,nboot);
+    if max_th == Inf
+        msg = sprintf('%s The max threshold at p=%g is therefore infinite and no finite observed value can be declared significant.',msg,p);
+    end
+    warning('limo_max_correction:InfiniteMaxima','%s',msg)
+end
 mask            = squeeze(M) >= max_th;
 fprintf('max threshold %g\n',max_th)
 
