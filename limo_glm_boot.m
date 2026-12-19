@@ -504,10 +504,13 @@ p_Rsquare = NaN(1,size(Y,2));
 df        = NaN(1,size(Y,2));
 dfe       = NaN(1,size(Y,2));
 dof       = NaN(2,size(Y,2));
+Betas     = NaN(size(X,2),size(Y,2));
 
 if nb_factors ~=0
     F_conditions    = NaN(length(nb_conditions),size(Y,2));
     pval_conditions = NaN(length(nb_conditions),size(Y,2));
+    df_conditions   = NaN(length(nb_conditions),size(Y,2));
+    Hc              = NaN(length(nb_conditions),size(Y,2)); % SS of main effects, ANOVA with interactions
 else
     F_conditions      = [];
     pval_conditions   = [];
@@ -547,7 +550,7 @@ end
 
 % start computing
 T   = (Y-repmat(mean(Y),size(Y,1),1))'*(Y-repmat(mean(Y),size(Y,1),1));
-for frame = size(Y,2):-1:1
+for frame = 1:size(Y,2)
     % model stats
     % -------------------------------------------------------------
     % get df and dfe from the original model, then use standard GLM   
@@ -682,9 +685,9 @@ for frame = size(Y,2):-1:1
             X0                       = wx*C0;
             R0                       = eye(size(Y,1)) - (X0*pinv(X0));
             M                        = R0 - R;
-            H(f,frame)               = betas'*x'*M*x*betas;
+            Hc(f,frame)              = betas'*x'*M*x*betas;
             df_conditions(f,frame)   = trace(M'*M)^2/trace((M'*M)*(M'*M)); % same as rank(C)-1 if OLS;
-            F_conditions(f,frame)    = (H(f,frame)./df_conditions(f,frame)) ./ (E./dfe(frame))'; % note dfe from full model
+            F_conditions(f,frame)    = (Hc(f,frame)./df_conditions(f,frame)) ./ (E./dfe(frame))'; % note dfe from full model
             pval_conditions(f,frame) = 1 - fcdf(F_conditions(f,frame), df_conditions(f,frame), dfe(frame));
             
             % update factors
@@ -702,8 +705,8 @@ for frame = size(Y,2):-1:1
         % ---------------------------
         
         if nb_factors == 2 && nb_continuous == 0 % the quick way with only one interaction
-            HI(frame)                = T(frame,frame) - sum(H(:,frame)) - E;
-            df_interactions(frame)   = prod(df_conditions(frame));
+            HI(frame)                = T(frame,frame) - sum(Hc(:,frame)) - E;
+            df_interactions(frame)   = prod(df_conditions(:,frame));
             F_interactions(frame)    = (HI(frame)./df_interactions(frame)) ./ (E/dfe(frame))';
             pval_interactions(frame) = 1 - fcdf(F_interactions(frame), df_interactions(frame), dfe(frame));
             
@@ -745,7 +748,7 @@ for frame = size(Y,2):-1:1
                 HI(f,frame)              = betas'*x'*M*x*betas;
                 df_interactions(f,frame) = prod(df_conditions(interaction{f},frame));
                 F_interactions(f,frame)  = (HI(f,frame)./df_interactions(f,frame)) ./ (E/dfe(frame))';
-                pval_interactions(f,:)   = 1 - fcdf(F_interactions(f,frame), df_interactions(f,frame), dfe(frame));
+                pval_interactions(f,frame) = 1 - fcdf(F_interactions(f,frame), df_interactions(f,frame), dfe(frame));
                 Istart                   = Istart+nb_interactions(f);
             end
         end
