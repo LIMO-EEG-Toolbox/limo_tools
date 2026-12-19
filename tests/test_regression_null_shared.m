@@ -15,8 +15,11 @@ end
 
 function setupOnce(testCase)
 here = fileparts(fileparts(mfilename('fullpath')));
-addpath(here, fullfile(here,'limo_cluster_functions'), fullfile(here,'external'));
+testCase.applyFixture(matlab.unittest.fixtures.PathFixture(here));
+testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(here,'limo_cluster_functions')));
+testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(here,'external')));
 testCase.TestData.origdir = pwd;
+testCase.TestData.random  = rng;
 d = tempname; mkdir(d);
 rng(1);
 Yr = repmat(randn(1,5,20), [2 1 1]);       % 2 identical channels, 5 frames, 20 subjects
@@ -36,6 +39,7 @@ end
 function teardownOnce(testCase)
 cd(testCase.TestData.origdir);
 rmdir(testCase.TestData.dir, 's');
+rng(testCase.TestData.random);
 end
 
 function testIdenticalChannelsShareEachDraw(testCase)
