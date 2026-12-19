@@ -463,6 +463,7 @@ if strcmpi(stattest,'one sample t-test') || strcmpi(stattest,'regression')
             else
                 LIMO.design.method = 'Mean';
             end
+            clean_H0_tfce(LIMO.dir);
             save(fullfile(LIMO.dir,'LIMO.mat'),'LIMO');
             save(fullfile(LIMO.dir,'Yr.mat'),'Yr','-v7.3');
             tmpname = limo_random_robust(1,fullfile(LIMO.dir,'Yr.mat'),...
@@ -483,6 +484,7 @@ if strcmpi(stattest,'one sample t-test') || strcmpi(stattest,'regression')
             end
             clear tmp_data
             LIMO.design.name = 'Regression';
+            clean_H0_tfce(LIMO.dir);
             save(fullfile(LIMO.dir,'Yr.mat'),'Yr','-v7.3');
             save(fullfile(LIMO.dir,'LIMO.mat'),'LIMO');
             if isempty(zopt)
@@ -668,6 +670,7 @@ elseif strcmpi(stattest,'two-samples t-test')
         LIMO.data.size4D = [size(tmp_data1,1) size(tmp_data1,2) size(tmp_data1,3) 5];
     end
 
+    clean_H0_tfce(LIMO.dir);
     Y1r = tmp_data1; save Y1r Y1r, clear Y1r
     Y2r = tmp_data2; save Y2r Y2r, clear Y2r
     LIMO.design.method = 'Yuen t-test (Trimmed means)'; save LIMO LIMO
@@ -917,6 +920,7 @@ elseif strcmpi(stattest,'paired t-test')
         LIMO.data.size3D = [size(tmp_data1,1) size(tmp_data1,2)*size(tmp_data1,3) 5];
         LIMO.data.size4D = [size(tmp_data1,1) size(tmp_data1,2) size(tmp_data1,3) 5];
     end
+    clean_H0_tfce(LIMO.dir);
     save(fullfile(LIMO.dir,'LIMO.mat'),'LIMO')
 
     Y1r = tmp_data1; save Y1r Y1r, clear Y1r
@@ -1231,6 +1235,7 @@ elseif strcmpi(stattest,'N-Ways ANOVA') || strcmpi(stattest,'ANCOVA')
         LIMO.data.size3D = [size(tmp_data,1) size(tmp_data,2)*size(tmp_data,3) size(tmp_data,4)];
         LIMO.data.size4D = [size(tmp_data,1) size(tmp_data,2) size(tmp_data,3) size(tmp_data,4)];
     end
+    clean_H0_tfce(LIMO.dir);
     save LIMO LIMO
 
     % clear some memory
@@ -1710,6 +1715,7 @@ elseif strcmpi(stattest,'Repeated measures ANOVA')
         LIMO.data.size4D = size(tmp_data);
         LIMO.data.size3D = [LIMO.data.size4D(1) LIMO.data.size4D(2)*LIMO.data.size4D(3) LIMO.data.size4D(4)];
     end
+    clean_H0_tfce(LIMO.dir);
     save(fullfile(LIMO.dir,'LIMO.mat'),'LIMO')
     Yr = tmp_data; save(fullfile(LIMO.dir,'Yr.mat'),'Yr','-v7.3');
     clear tmp_data
@@ -2589,6 +2595,21 @@ for f = 1:size(filesin,1)
     else
         globalweight(f)  = NaN;
         localweight(:,f) = NaN;
+    end
+end
+end
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% remove previous H0 and tfce outputs
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+function clean_H0_tfce(target_dir)
+if isempty(target_dir) || ~isfolder(target_dir)
+    return
+end
+for sub = {'H0', 'tfce', 'TFCE'}
+    p = fullfile(target_dir, sub{1});
+    if isfolder(p)
+        rmdir(p, 's');
     end
 end
 end

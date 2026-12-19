@@ -21,6 +21,7 @@ end
 %% Compute GLM and save stats files
 
 if strcmp(LIMO.design.status,'to do')
+    clean_H0_tfce(LIMO.dir);
     file = dir('*Yr.mat');    Yr    = load(file.name); Yr    = Yr.(cell2mat(fieldnames(Yr)));
     file = dir('*Yhat.mat');  Yhat  = load(file.name); Yhat  = Yhat.(cell2mat(fieldnames(Yhat)));
     file = dir('*Res.mat');   Res   = load(file.name); Res   = Res.(cell2mat(fieldnames(Res)));
@@ -370,7 +371,7 @@ if LIMO.design.bootstrap ~=0
     % avoid overwriting / recomputing H0 if done
     % (limo_eeg(4) called via the results interface)
     if exist('H0','dir')
-        if ~exist(fullfile(LIMO.dir,'TFCE'),'dir') && LIMO.design.tfce == 1
+        if ~exist(fullfile(LIMO.dir,'tfce'),'dir') && ~exist(fullfile(LIMO.dir,'TFCE'),'dir') && LIMO.design.tfce == 1
             overwrite_H0boot = limo_questdlg('H0 present for tfce, overwrite?','limo check','yes','no','no');
         else
             overwrite_H0boot = questdlg('overwrite H0?','limo check','yes','no','yes');
@@ -385,6 +386,7 @@ if LIMO.design.bootstrap ~=0
     
     if strcmp(overwrite_H0boot,'yes')
         try
+            clean_H0_tfce(LIMO.dir);
             mkdir H0;
             fprintf('\n %%%%%%%%%%%%%%%%%%%%%%%% \n Bootstrapping GLM, ... \n %%%%%%%%%%%%%%%%%%%%%%%% \n')
             
@@ -768,7 +770,7 @@ end
 % --------------
 if LIMO.design.tfce == 1
     
-    if exist(fullfile(LIMO.dir,'TFCE'),'dir')
+    if exist(fullfile(LIMO.dir,'tfce'),'dir') || exist(fullfile(LIMO.dir,'TFCE'),'dir')
         if strcmp(limo_questdlg('TFCE directory detected, overwrite?','data check','Yes','No','No'),'No')
             limo_warndlg('Analysis stopped - not overwriting TFCE')
             return
@@ -811,6 +813,7 @@ if LIMO.design.tfce == 1
     end
     
     fprintf('\n %%%%%%%%%%%%%%%%%%%%%%%% \n Computing TFCE for GLM takes a while, be patient .. \n %%%%%%%%%%%%%%%%%%%%%%%% \n')
+    clean_tfce_only(LIMO.dir);
     mkdir tfce;
     limo_check_ppool
     
@@ -840,4 +843,37 @@ if LIMO.design.tfce == 1
             limo_tfce_handling(fullfile(LIMO.dir,name),'checkfile','no')
         end
     end
+end
+end
+
+% -------------------------------------------------------------------------
+function clean_H0_tfce(target_dir)
+if isempty(target_dir) || ~isfolder(target_dir)
+    return
+end
+for sub = {'H0', 'tfce', 'TFCE'}
+    p = fullfile(target_dir, sub{1});
+    if isfolder(p)
+        rmdir(p, 's');
+    end
+end
+end
+
+function clean_tfce_only(target_dir)
+if isempty(target_dir) || ~isfolder(target_dir)
+    return
+end
+for sub = {'tfce', 'TFCE'}
+    p = fullfile(target_dir, sub{1});
+    if isfolder(p)
+        rmdir(p, 's');
+    end
+end
+h0_dir = fullfile(target_dir, 'H0');
+if isfolder(h0_dir)
+    tfce_h0 = dir(fullfile(h0_dir, '*tfceH0.mat'));
+    for k = 1:numel(tfce_h0)
+        delete(fullfile(tfce_h0(k).folder, tfce_h0(k).name));
+    end
+end
 end

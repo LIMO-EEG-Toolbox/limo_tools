@@ -29,19 +29,29 @@ array = intersect(find(~isnan(d1(:,1,1))), find(~isnan(d2(:,1,1))));
 Href = ref_paired(d1, d2, bt, array, nboot, true);          % inline original algorithm
 allok = report('case3 chunked == original non-chunked loop', isequaln(Hc,Href), maxdiff(Hc,Href)) & allok;
 
-% resume: drop the merged H0 + 2 of 3 chunk files, rerun
+% engine resume: drop the merged H0 + 2 of 3 chunk files, rerun chunked engine
 delete(fullfile(dc,'H0',[bn3 '.mat']));
 cf = dir(fullfile(dc,'H0','chunks','H0_paired_samples_chunk_*.mat'));
 for k = 1:min(2,numel(cf)), delete(fullfile(cf(k).folder,cf(k).name)); end
-limo_random_robust(3, d1, d2, [1 2], L);
+d1c = d1 - repmat(limo_trimmed_mean(d1),[1 1 size(d1,3)]);
+d2c = d2 - repmat(limo_trimmed_mean(d2),[1 1 size(d2,3)]);
+bopts = struct('chunk_size', 20);
+limo_bootstrap_chunked(fullfile(dc,'H0',[bn3 '.mat']), 'H0_paired_samples', ...
+    [nchan nframes 2 nboot], array, nboot, @(ch,br) limo_boot_paired_channel(d1c,d2c,bt,ch,br,true), bopts);
 Hr = ld(fullfile(dc,'H0',[bn3 '.mat']),'H0_paired_samples');
 allok = report('case3 resume after losing chunks == full', isequaln(Hc,Hr), 0) & allok;
 
-% add-more: extend 60 -> 100, earlier bootstraps unchanged
-L2 = mk(dc,100,meth); L2.design.bootstrap_chunk = 20;
-limo_random_robust(3, d1, d2, [1 2], L2);
+% engine add-more: extend 60 -> 100, earlier bootstraps unchanged
+bt2 = limo_boot_table_get(fullfile(dc,'H0','boot_table.mat'),'boot_table',d1,100);
+limo_bootstrap_chunked(fullfile(dc,'H0',[bn3 '.mat']), 'H0_paired_samples', ...
+    [nchan nframes 2 100], array, 100, @(ch,br) limo_boot_paired_channel(d1c,d2c,bt2,ch,br,true), bopts);
 Hm = ld(fullfile(dc,'H0',[bn3 '.mat']),'H0_paired_samples');
 allok = report('case3 add-more 60->100 prefix unchanged', size(Hm,4)==100 && isequaln(Hm(:,:,:,1:nboot),Hr), 0) & allok;
+
+% re-running analysis in same directory deletes old H0 (issue #250)
+L0 = mk(dc,0,meth);
+limo_random_robust(3, d1, d2, [1 2], L0);
+allok = report('case3 rerun with nboot=0 removes stale H0', ~isfolder(fullfile(dc,'H0')), 0) & allok;
 
 % ---- granularity: chunk size must not change the result (cases 1,2,3) ----
 allok = gran_paired(d1,d2,nboot,meth) & allok;

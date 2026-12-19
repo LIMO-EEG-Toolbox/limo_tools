@@ -475,6 +475,7 @@ if isempty(handles.dir) && ...
             go = 0;
             return;
         else
+            clean_H0_tfce(pwd);
             handles.dir = pwd; go = 1; %#ok<*NASGU>
         end
     else
@@ -515,6 +516,7 @@ else
             go = 0;
             return;
         else
+            clean_H0_tfce(handles.dir);
             go = 1;
         end
     else
@@ -535,4 +537,19 @@ limo_settings_script;
 if exist(limo_settings.workdir,'dir')
     cd(limo_settings.workdir);
 end
+
+% ----------------------
+% remove previous H0 and tfce outputs
+% ----------------------
+function clean_H0_tfce(target_dir)
+if isempty(target_dir) || ~isfolder(target_dir)
+    return
+end
+for sub = {'H0', 'tfce', 'TFCE'}
+    p = fullfile(target_dir, sub{1});
+    if isfolder(p)
+        rmdir(p, 's');
+    end
+end
+
 
