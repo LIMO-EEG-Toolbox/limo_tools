@@ -152,6 +152,39 @@ verifyEqual(testCase, mpval, [1, 41 / 811, 40 / 811], 'AbsTol', 1e-12);
 clear cleanup;
 end
 
+function testSingleChannelLimoClustering(testCase)
+[mask0, pval0] = limo_clustering(zeros(1, 6), zeros(1, 6), zeros(1, 6, 200), zeros(1, 6, 200), struct(), 2, 0.05, 0);
+verifyEqual(testCase, mask0, zeros(1, 6));
+verifyTrue(testCase, all(isnan(pval0(:))));
+
+bootM = zeros(1, 10, 811);
+bootP = ones(1, 10, 811);
+bootM(1, 1, :) = 1:811;
+bootP(1, 1, :) = 0.01;
+M = [770.5 0 771 0 400 371.5 0 400 405 0];
+P = [0.01  1 0.01 1 0.01 0.01 1 0.01 0.01 1];
+[mask, pval, maxTh] = limo_clustering(M, P, bootM, bootP, struct(), 2, 0.05, 0);
+verifyEqual(testCase, maxTh, 771);
+verifyEqual(testCase, mask > 0, logical([0 0 0 0 1 1 0 1 1 0]));
+verifyTrue(testCase, all(isnan(pval([1 2 3 4 7 10]))));
+verifyEqual(testCase, pval(5:6), [40 40] / 811, 'AbsTol', 1e-12);
+verifyEqual(testCase, pval(8:9), [7 7] / 811, 'AbsTol', 1e-12);
+end
+
+function testYuenTtestBootClusterMask(testCase)
+oldRng = rng(1, 'twister');
+cleanup = onCleanup(@() rng(oldRng));
+neighb = ones(4) - eye(4);
+a = randn(4, 6, 20) + 4;
+b = randn(4, 6, 20);
+[~, ~, ~, ~, ~, ~, ~, ~, clusterMaskSig] = limo_yuen_ttest_boot(a, b, 20, 0.05, 100, 2, neighb);
+verifyEqual(testCase, clusterMaskSig, true(4, 6));
+
+[~, ~, ~, ~, ~, ~, ~, ~, clusterMaskNull] = limo_yuen_ttest_boot(b, b, 20, 0.05, 100, 2, neighb);
+verifyEqual(testCase, clusterMaskNull, false(4, 6));
+clear cleanup;
+end
+
 function restoreFolder(oldFolder, tempFolder)
 cd(oldFolder);
 if isfolder(tempFolder)

@@ -91,7 +91,7 @@ if isfield(th, 'elec')
     cluster_label        = 1;
     
     % we still to control over the entire space, so the max across channels
-    if size(boot_maxclustersum,1) > 1
+    if Ne > 1 && size(boot_maxclustersum,1) > 1
         boot_maxclustersum = max(boot_maxclustersum,[],1);
     end
     
@@ -111,9 +111,11 @@ if isfield(th, 'elec')
                 if p==0
                     p = 1/length(boot_maxclustersum);
                 end
+                is_sig = (Ne == 1 && p <= alpha_value) || (Ne > 1 && maxval(C) > th.elec(channel));
+            else
+                is_sig = maxval(C) > th.elec(channel);
             end
-            if (Ne == 1 && length(boot_maxclustersum) > 1 && p <= alpha_value) || ...
-                    (~(Ne == 1 && length(boot_maxclustersum) > 1) && maxval(C) > th.elec(channel))
+            if is_sig
                 sigcluster.elec_mask(channel,L==C)= cluster_label; % flag clusters above threshold
                 cluster_label =  cluster_label+1;
                 if ~isempty(boot_maxclustersum)
