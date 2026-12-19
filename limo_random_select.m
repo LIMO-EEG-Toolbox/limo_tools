@@ -403,6 +403,7 @@ if strcmpi(stattest,'one sample t-test') || strcmpi(stattest,'regression')
     % ------------------------------------
     root = LIMO.dir;
     LIMOPath = cell(1,length(parameters));
+    requested_method = LIMO.design.method;
     for i=1:length(parameters)
         if length(parameters) ~= 1 % make subfolders
             mkdir(fullfile(root,['parameter_' num2str(parameters(i))]));
@@ -445,9 +446,9 @@ if strcmpi(stattest,'one sample t-test') || strcmpi(stattest,'regression')
             Yr                 = tmp_data; clear tmp_data
             LIMO.design.name   = 'Robust one sample t-test';
             LIMO.design.X      = ones(size(data,4),1);
-            if strcmpi(LIMO.design.method,'robust')
+            if strcmpi(requested_method,'robust')
                 LIMO.design.method = 'Trimmed mean';
-            elseif strcmpi(LIMO.design.method,'weighted')
+            elseif strcmpi(requested_method,'weighted')
                 LIMO.design.method = 'Weighted mean';
                 if ~exist('Beta_files',"var")
                     changeToBetas = @(filepath) ...
