@@ -48,6 +48,9 @@ for channel = length(array):-1:1
     Z1(Z1==0)            = min(Z1(:)); % if exactly 0 use min
     Z2                   = squeeze(Y2r(channel,:,:));
     Z2                   = Z2(:,~all(isnan(Z2),1)); 
+    if isempty(Z1) || isempty(Z2)
+        continue % channel missing in one data set, stays NaN
+    end
     Z2                   = abs(Z2 - repmat(median(Z2,2),[1 size(Z2,2)]));
     Z2(Z2==0)            = min(Z2(:)); 
     % GLM
