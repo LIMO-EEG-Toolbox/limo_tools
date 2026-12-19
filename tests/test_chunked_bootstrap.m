@@ -70,7 +70,7 @@ for e = 1:numel(array)
         if trimmed
             [t,~,~,~,p,~,~] = limo_yuend_ttest(Y1(1,:,boot_table{ch}(:,b)),Y2(1,:,boot_table{ch}(:,b)));
         else
-            [~,~,~,~,~,t,p] = limo_ttest(1,Y1(1,:,boot_table{ch}(:,b)),Y2(1,:,boot_table{ch}(:,b)));
+            [~,~,~,~,~,t,p] = limo_ttest(1,Y1(1,:,boot_table{ch}(:,b)),Y2(1,:,boot_table{ch}(:,b)),.05);
         end
         H0(ch,:,1,b) = t; H0(ch,:,2,b) = p;
     end

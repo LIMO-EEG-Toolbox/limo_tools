@@ -26,7 +26,7 @@ if trimmed
     end
 else
     parfor bi = 1:nb
-        [~,~,~,~,~,tcell{bi},pcell{bi}] = limo_ttest(1, Y1(1,:,bt(:,b_range(bi))), Y2(1,:,bt(:,b_range(bi))));
+        [~,~,~,~,~,tcell{bi},pcell{bi}] = limo_ttest(1, Y1(1,:,bt(:,b_range(bi))), Y2(1,:,bt(:,b_range(bi))), .05);
     end
 end
 
