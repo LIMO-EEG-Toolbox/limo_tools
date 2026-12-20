@@ -26,18 +26,20 @@ end
 
 for e = 1:length(array)
     channel = array(e);
-    tmp = squeeze(centered_data(channel,:,boot_table{channel}(:,B),:));
-    if size(centered_data,2) == 1
-        Y  = ones(1,size(tmp,1),size(tmp,2)); Y(1,:,:) = tmp;
-        gp = gp_vector(find(~isnan(Y(1,:,1))),:);
-        Y  = Y(:,find(~isnan(Y(1,:,1))),:);
-    else
-        Y  = tmp(:,find(~isnan(tmp(1,:,1))),:);
-        gp = gp_vector(find(~isnan(tmp(1,:,1))));
+    if channel > numel(boot_table) || isempty(boot_table{channel})
+        continue
     end
+    bt        = boot_table{channel};
+    chan_data = reshape(centered_data(channel,:,:,:), [nframes, size(centered_data,3), size(centered_data,4)]);
+    good      = find(~any(isnan(chan_data(1,:,:)), 3))';
+    Y         = chan_data(:, good(bt(:,B)), :);
+    gp        = reshape(gp_vector(good), [], 1);
 
     if type == 3 || type == 4
-        XB = X(find(~isnan(tmp(1,:,1))));
+        XB = X(good, :);
+        if any(sum(XB(:,1:end-1), 1) == 0)
+            continue
+        end
     else
         XB = [];
     end
