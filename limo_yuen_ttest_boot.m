@@ -80,7 +80,6 @@ end
 
 
 
-U = round((1-alpha)*nboot); % univariate bootstrap threshold
 lo = round(nboot.*(alpha./2));
 hi = nboot-lo;
 
@@ -125,12 +124,9 @@ if nargin==7 % cluster F values
         boot_maxclustersum(bb) = limo_getclustersum(squeeze(boot_t(:,:,bb)).^2,squeeze(boot_p(:,:,bb)),channeighbstructmat,minnbchan,alpha);
     end
 
-    sort_boot_maxclustersum = sort(boot_maxclustersum,1);
-    boot_maxclustersum_th = sort_boot_maxclustersum(U);
-
     % cluster test on original data
     
-    cluster_mask = logical(limo_cluster_test(ori_Ty.^2,ori_p,boot_maxclustersum_th,channeighbstructmat,minnbchan,alpha));
+    cluster_mask = logical(limo_cluster_test(ori_Ty.^2,ori_p,boot_maxclustersum,channeighbstructmat,minnbchan,alpha));
                
 end
 

@@ -37,6 +37,10 @@ function [sigcluster,pval,maxval] = limo_ecluster_test(orif,orip,th,alpha_value,
 %  Copyright (C) LIMO Team 2019
 %
 % See also limo_ecluster_make limo_tfcluster_make
+%
+% Reference:
+% Hemerik, J. & Goeman, J. (2018). Exact testing with random permutations.
+% TEST, 27(4), 811-825. https://doi.org/10.1007/s11749-017-0571-1
 
 if nargin < 4
     alpha_value = 0.05;
@@ -69,7 +73,7 @@ if isfield(th, 'max')
         cluster_label = 1;
         for C = 1:NUM % for each cluster compute cluster sums & compare to bootstrap threshold
             maxval(C) = sum(abs(orif(E,L==C)));
-            if  maxval(C) >= th.max
+            if  maxval(C) > th.max
                 sigcluster.max_mask(E,L==C)= cluster_label; % flag clusters above threshold
                 cluster_label =  cluster_label + 1;
             end
@@ -104,14 +108,21 @@ if isfield(th, 'elec')
         maxval = zeros(1,NUM);
         for C = 1:NUM % compute cluster sums & compare to bootstrap threshold
             maxval(C) = sum(abs(orif(channel,L==C)));
-            if maxval(C) >= th.elec(channel)
-                sigcluster.elec_mask(channel,L==C)= cluster_label; % flag clusters above threshold
-                cluster_label =  cluster_label+1;
-                p = 1 - sum(maxval(C) >= boot_maxclustersum)./length(boot_maxclustersum);
+            if ~isempty(boot_maxclustersum)
+                p = sum(boot_maxclustersum >= maxval(C))./length(boot_maxclustersum);
                 if p==0
                     p = 1/length(boot_maxclustersum);
                 end
-                pval(channel,L==C) = p;
+                is_sig = (Ne == 1 && p <= alpha_value) || (Ne > 1 && maxval(C) > th.elec(channel));
+            else
+                is_sig = maxval(C) > th.elec(channel);
+            end
+            if is_sig
+                sigcluster.elec_mask(channel,L==C)= cluster_label; % flag clusters above threshold
+                cluster_label =  cluster_label+1;
+                if ~isempty(boot_maxclustersum)
+                    pval(channel,L==C) = p;
+                end
             end
         end
         if ~isempty(maxval)
