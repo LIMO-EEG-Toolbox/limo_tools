@@ -456,8 +456,8 @@ switch type
         for e=1:size(data1,1)
             tmp = isnan(data1(e,1,:));
             tmp2 = isnan(data2(e,1,:));
-            if length(tmp) ~= length(isnan(tmp2))
-                limo_errordlg([LIMO.Type ' ' num2str(e) ' has unpaired data - analysis aborded, not a paired t-test']);
+            if numel(tmp) ~= numel(tmp2) || any(tmp(:) ~= tmp2(:)) % same subjects must be missing in both conditions
+                limo_errordlg([LIMO.Type ' ' num2str(e) ' has unpaired data (subjects missing in one condition only) - analysis aborded, not a paired t-test']);
                 return
             elseif length(tmp) == sum(isnan(tmp))
                 limo_errordlg([LIMO.Type ' ' num2str(e) ' is empty - analysis aborded']);
