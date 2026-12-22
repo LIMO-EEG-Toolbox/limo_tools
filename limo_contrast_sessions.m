@@ -74,8 +74,16 @@ end
 minLen = min(length(LIMO1.dir), length(LIMO2.dir));
 LIMO.dir              = fileparts(LIMO1.dir(1:find(LIMO1.dir(1:minLen) ~= LIMO2.dir(1:minLen) )-1));
 LIMO.data             = rmfield(LIMO.data,'data');
-LIMO.data.data{1}     = fullfile(LIMO1.dir,'Yr.mat');
-LIMO.data.data{2}     = fullfile(LIMO2.dir,'Yr.mat');
+% single trials are saved as sub-xx_desc-Yr.mat, or Yr.mat without subject name and in older analyses
+Yr1 = dir(fullfile(LIMO1.dir,'*Yr.mat'));
+Yr2 = dir(fullfile(LIMO2.dir,'*Yr.mat'));
+if length(Yr1) ~= 1 || length(Yr2) ~= 1
+    error('one Yr file expected per session, found %g in %s and %g in %s',length(Yr1),LIMO1.dir,length(Yr2),LIMO2.dir)
+end
+Yr1 = fullfile(LIMO1.dir,Yr1.name);
+Yr2 = fullfile(LIMO2.dir,Yr2.name);
+LIMO.data.data{1}     = Yr1;
+LIMO.data.data{2}     = Yr2;
 LIMO.data             = rmfield(LIMO.data,'data_dir');
 LIMO.data.data_dir{1} = LIMO1.dir;
 LIMO.data.data_dir{2} = LIMO2.dir;
@@ -87,14 +95,12 @@ LIMO.design.X         = [];
 
 % load the data
 try
-    LIMO.data.data{1} = fullfile(LIMO1.dir,'Yr.mat');
-    data1 = load(fullfile(LIMO1.dir,'Yr.mat')); data1 = data1.Yr;
+    data1 = load(Yr1); data1 = data1.Yr;
     if strcmp(LIMO1.Analysis,'Time-Frequency') || strcmp(LIMO1.Analysis,'ITC')
         data1 = limo_tf_4d_reshape(data1);
     end
     
-    LIMO.data.data{2} = fullfile(LIMO2.dir,'Yr.mat');
-    data2 = load(fullfile(LIMO2.dir,'Yr.mat')); data2 = data2.Yr;
+    data2 = load(Yr2); data2 = data2.Yr;
     if strcmp(LIMO2.Analysis,'Time-Frequency') || strcmp(LIMO2.Analysis,'ITC')
         data2 = limo_tf_4d_reshape(data2);
     end
