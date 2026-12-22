@@ -97,12 +97,12 @@ LIMO.design.X         = [];
 try
     data1 = load(Yr1); data1 = data1.Yr;
     if strcmp(LIMO1.Analysis,'Time-Frequency') || strcmp(LIMO1.Analysis,'ITC')
-        data1 = limo_tf_4d_reshape(data1);
+        data1 = limo_tf_4d_reshape(data1,LIMO1.data.size3D);
     end
     
     data2 = load(Yr2); data2 = data2.Yr;
     if strcmp(LIMO2.Analysis,'Time-Frequency') || strcmp(LIMO2.Analysis,'ITC')
-        data2 = limo_tf_4d_reshape(data2);
+        data2 = limo_tf_4d_reshape(data2,LIMO2.data.size3D);
     end
     
     if size(data1,1) ~= size(data2,1) || size(data1,2) ~= size(data2,2)
@@ -120,7 +120,7 @@ joint_labels   = intersect(arrayfun(@(x)x.labels,LIMO1.data.chanlocs,'UniformOut
 % compute for each regressor
 if ~isempty(joint_labels)
     for regressors = (size(LIMO1.design.X,2)):-1:1
-        con      = NaN(size(data1,1),size(data1,2),size(data1,3),5); % dim 3 = mean diff/se/df/t/p
+        con      = NaN(size(data1,1),size(data1,2),5); % dim 3 = mean diff/se/df/t/p
         filesout{regressors} = fullfile(LIMO.dir,['con_' num2str(regressors) 'sess_' pair '.mat']);
         
         for e = 1:length(joint_labels)
@@ -158,7 +158,7 @@ if ~isempty(joint_labels)
             clear Y1 Y2
         end
         if strcmp(LIMO1.Analysis,'Time-Frequency') ||  strcmp(LIMO1.Analysis,'ITC')
-            con = limo_tf_4d_reshape(con);
+            con = limo_tf_4d_reshape(con,[size(con,1) LIMO1.data.size4D(2:3) 5]); % channels x freqs x times x 5
         end
         save (filesout{regressors},'con', '-v7.3')
     end
