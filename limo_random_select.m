@@ -410,7 +410,7 @@ if strcmpi(stattest,'one sample t-test') || strcmpi(stattest,'regression')
             LIMO.dir = fullfile(root,['parameter_' num2str(parameters(i))]);
         end
 
-        if strcmp(analysis_type,'1 channel/component only') && size(data,1) == 1
+        if strcmp(analysis_type,'1 channel/component/roi only') && size(data,1) == 1
             if all(contains(Names,'con'))
                 tmp_data = data;
             else
@@ -627,7 +627,7 @@ elseif strcmpi(stattest,'two-samples t-test')
     clear Names Paths channeighbstructmat expected_chanlocs subj_chanlocs
 
     if strcmp(LIMO.Analysis,'Time-Frequency')
-        if strcmp(analysis_type,'1 channel/component only')
+        if strcmp(analysis_type,'1 channel/component/roi only')
             tmp                = squeeze(data{1}(:,:,:,parameters(1),:));
             tmp_data1          = ones(1,size(tmp,1),size(tmp,2),size(tmp,3)); % add dim 1 = 1 channel
             tmp_data1(1,:,:,:) = tmp; clear tmp
@@ -645,7 +645,7 @@ elseif strcmpi(stattest,'two-samples t-test')
         end
 
     else
-        if strcmp(analysis_type,'1 channel/component only')
+        if strcmp(analysis_type,'1 channel/component/roi only')
             tmp              = squeeze(data{1}(:,:,parameters(1),:));
             tmp_data1        = ones(1,size(tmp,1),size(tmp,2)); % add dim 1 = 1 channel
             tmp_data1(1,:,:) = tmp; clear tmp
@@ -836,7 +836,7 @@ elseif strcmpi(stattest,'paired t-test')
     % compute
     % --------
     if strcmpi(LIMO.Analysis,'Time-Frequency')
-        if strcmpi(analysis_type,'1 channel/component only')
+        if strcmpi(analysis_type,'1 channel/component/roi only')
             if size(parameters,2) == 2 % beta files
                 tmp                = squeeze(data(:,:,:,parameters(1),:));
                 tmp_data1          = ones(1,size(tmp,1),size(tmp,2),size(tmp,3)); % add dim 1 = 1 channel
@@ -867,7 +867,7 @@ elseif strcmpi(stattest,'paired t-test')
             end
         end
     else
-        if strcmpi(analysis_type,'1 channel/component only')
+        if strcmpi(analysis_type,'1 channel/component/roi only')
             if size(parameters,2) == 2 % beta files
                 tmp              = squeeze(data(:,:,parameters(1),:));
                 tmp_data1        = ones(1,size(tmp,1),size(tmp,2)); % add dim 1 = 1 channel
@@ -1079,7 +1079,7 @@ elseif strcmpi(stattest,'N-Ways ANOVA') || strcmpi(stattest,'ANCOVA')
             end
         end
 
-    elseif strcmpi(analysis_type,'1 channel/component only')
+    elseif strcmpi(analysis_type,'1 channel/component/roi only')
         if strcmpi(LIMO.Type,'Components')
             if contains(stattest,'N-Ways','IgnoreCase',true)
                 LIMO.design.name = 'N-ways ANOVA one component';
@@ -1256,7 +1256,7 @@ elseif strcmpi(stattest,'Repeated measures ANOVA')
         else
             LIMO.design.name = 'Repeated measures ANOVA all channels';
         end
-    elseif strcmp(analysis_type,'1 channel/component only')
+    elseif strcmp(analysis_type,'1 channel/component/roi only')
         if strcmp(LIMO.Type,'Components')
             LIMO.design.name = 'Repeated measures ANOVA one component';
         else
@@ -1578,7 +1578,7 @@ elseif strcmpi(stattest,'Repeated measures ANOVA')
                 removed{h}(i) = 0; nb_subjects(h) = nb_subjects(h)+1;
 
                 % Use single channel
-            elseif strcmp(analysis_type,'1 channel/component only') %&& size(subj_chanlocs(subject_index).chanlocs,2) == size(tmp,1)
+            elseif strcmp(analysis_type,'1 channel/component/roi only') %&& size(subj_chanlocs(subject_index).chanlocs,2) == size(tmp,1)
                 if strcmpi(LIMO.Type,'Channels') && length(subj_chanlocs(subject_index).chanlocs) == size(tmp,1)
                     if length(LIMO.design.electrode) == 1
                         matched_data = limo_match_elec(subj_chanlocs(subject_index).chanlocs,LIMO.data.expected_chanlocs,begins_at,ends_at,tmp); % all param for beta, if con, adjust dim
@@ -1960,7 +1960,7 @@ end
 function LIMO = match_channels(stattest,analysis_type,LIMO)
 
 % note channel can be a singleton or a vector (channel/component optimized analysis)
-if strcmpi(analysis_type,'1 channel/component only')
+if strcmpi(analysis_type,'1 channel/component/roi only')
     if isempty(LIMO.design.electrode) && strcmp(LIMO.Type,'Channels')
         channel = limo_inputdlg('which electrode to analyse [?]','Electrode option');
     elseif isempty(LIMO.design.electrode) && strcmp(LIMO.Type,'Components')
@@ -2160,7 +2160,7 @@ if stattest == 1 % one sample/paired sample (same thing)
             index = index + 1;
             removed(i) = 0;
 
-        elseif strcmp(analysis_type,'1 channel/component only') %&& size(subj_chanlocs(i).chanlocs,2) == size(tmp,1)
+        elseif strcmp(analysis_type,'1 channel/component/roi only') %&& size(subj_chanlocs(i).chanlocs,2) == size(tmp,1)
 
             % Use single channel
             if  length(LIMO.design.electrode) == 1
@@ -2282,7 +2282,7 @@ elseif stattest == 2 % several samples
                 removed(igp,i) = 0;
                 index = index + 1;
 
-            elseif strcmpi(analysis_type,'1 channel/component only') %&& size(subj_chanlocs(subject_nb).chanlocs,2) == size(tmp,1)
+            elseif strcmpi(analysis_type,'1 channel/component/roi only') %&& size(subj_chanlocs(subject_nb).chanlocs,2) == size(tmp,1)
 
                 % Use single channel
                 if length(LIMO.design.electrode) == 1
