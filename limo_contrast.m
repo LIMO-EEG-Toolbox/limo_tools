@@ -340,7 +340,7 @@ switch type
                         
                         % Update con file [mean value, se, df, t, p]
                         if strcmpi(LIMO.design.method,'OLS') || strcmpi(LIMO.design.method,'WLS')
-                            if sum(squeeze(Res(channel,1,:))) ~= 0 && ~isnan(sum(squeeze(Res(channel,1,:))))
+                            if any(squeeze(Res(channel,1,:))) && ~isnan(sum(squeeze(Res(channel,1,:))))
                                 var                      = (squeeze(Res(channel,:,:))*squeeze(Res(channel,:,:))') / dfe(channel); % sum of (xi-mean)^2 since res are xi-mean take res^2, dived by dfe ie n-dimensions of the mean
                                 con(channel,:,1)         = C*squeeze(Betas(channel,:,:))'; % how do we scale axes of WX
                                 if strcmpi(LIMO.design.method,'OLS')
@@ -354,7 +354,7 @@ switch type
                                 con(channel,:,5)         = (1-tcdf(squeeze(abs(con(channel,:,4))), dfe(channel))).*2;
                             end
                         elseif strcmpi(LIMO.design.method,'IRLS')
-                            if sum(squeeze(Res(channel,1,:))) ~= 0 && ~isnan(sum(squeeze(Res(channel,1,:))))
+                            if any(squeeze(Res(channel,1,:))) && ~isnan(sum(squeeze(Res(channel,1,:))))
                                 var                      = diag((squeeze(Res(channel,:,:))*squeeze(Res(channel,:,:))') ./ dfe(channel,:));
                                 for frame = 1:size(Betas,2)
                                     con(channel,frame,1) = C*squeeze(Betas(channel,frame,:));
@@ -368,7 +368,7 @@ switch type
                         end
                     else % F contrast
                         % Update ess file [mean values, se, df, F, p]
-                        if sum(squeeze(Res(channel,1,:))) ~= 0 && ~isnan(sum(squeeze(Res(channel,1,:))))
+                        if any(squeeze(Res(channel,1,:))) && ~isnan(sum(squeeze(Res(channel,1,:))))
                             E = diag(squeeze(Res(channel,:,:))*squeeze(Res(channel,:,:))');
                             ess(channel,:,1:size(C,1)) = (C*squeeze(Betas(channel,:,:))')' ;
                             if strcmpi(LIMO.design.method,'OLS') || strcmpi(LIMO.design.method,'WLS')
