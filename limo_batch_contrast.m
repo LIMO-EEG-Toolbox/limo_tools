@@ -28,9 +28,12 @@ end
 fprintf('loading data - and computing contrast(s) in %s \n',pwd)
 
 name  = limo_get_subname(fileparts(limo_file));
-Yr    = load(fullfile(fileparts(limo_file),[name '_desc-Yr.mat']));    
+if ~isempty(name)
+    name = [name '_desc-'];
+end
+Yr    = load(fullfile(fileparts(limo_file),[name 'Yr.mat']));    
 Yr    = Yr.(cell2mat(fieldnames(Yr)));
-Betas = load(fullfile(fileparts(limo_file),[name '_desc-Betas.mat']));    
+Betas = load(fullfile(fileparts(limo_file),[name 'Betas.mat']));    
 Betas = Betas.(cell2mat(fieldnames(Betas)));
 if isfield(LIMO,'contrast')
     previous_con = size(LIMO.contrast,2);

@@ -420,14 +420,12 @@ if strcmp(option,'model specification') || strcmp(option,'both')
         pipeline(subject).import.opt.defaults.name = fileparts(pipeline(subject).import.files_out);
 
         
-        % get subject name
-        if contains(root,'sub-') % could be STUDY not BIDS but derivatives from study use sub-
+        % get subject name from the folder, as limo_design_matrix does when saving
+        % (no sub- in the folder, plain files without prefix are saved)
+        if contains(root,'sub-')
             subname = [limo_get_subname(root) '_desc-'];
-        else % not from STUDY but still sub-
-            subname = limo_get_subname(pipeline(subject).import.files_in);
-            if ~isempty(subname) % no sub- would be empty and just plain files without prefixes will be saved
-                subname = [subname '_desc-'];
-            end
+        else
+            subname = '';
         end
         LIMO_files.mat{subject}  = [root filesep glm_name filesep 'LIMO.mat'];
         LIMO_files.Beta{subject} = [root filesep glm_name filesep subname 'Betas.mat'];
@@ -677,11 +675,19 @@ if strcmp(option,'contrast only') || strcmp(option,'both')
                     con_num = c;
                 end
                 path = fileparts(pipeline(subject).n_contrast.files_in);
-                name{index} = fullfile(path,[limo_get_subname(path) '_desc-con_' num2str(con_num) '.mat']);
+                subname = limo_get_subname(path);
+                if ~isempty(subname)
+                    subname = [subname '_desc-']; %#ok<AGROW>
+                end
+                name{index} = fullfile(path,[subname 'con_' num2str(con_num) '.mat']);
             else
                 con_num = c;
                 path = fileparts(pipeline(subject).glm.files_out);
-                name{index} = fullfile(path,[limo_get_subname(path) '_desc-con_' num2str(con_num) '.mat']);
+                subname = limo_get_subname(path);
+                if ~isempty(subname)
+                    subname = [subname '_desc-']; %#ok<AGROW>
+                end
+                name{index} = fullfile(path,[subname 'con_' num2str(con_num) '.mat']);
             end
             index = index + 1;
         end
