@@ -3,9 +3,8 @@ function s = limo_glm_boot_chunk(Yr, LIMO, X, channel, boot_table)
 % One CHANNEL of the GLM bootstrap under H0 (non time-frequency): runs
 % limo_glm_boot once for this channel (all nboot, exactly as limo_glm_handling
 % does) and returns that channel's H0 sub-arrays. The bootstrap is chunked by
-% channel rather than by bootstrap because limo_glm_boot re-draws the null
-% (limo_glm_null uses randperm) on every call, so it must be called exactly
-% once per channel to match the non-chunked result.
+% channel rather than by bootstrap, one limo_glm_boot call per channel as in
+% the non-chunked path. The draws come from boot_table only.
 %
 % Returns a struct s with per-channel arrays (only the fields present in the
 % design), with the channel dimension dropped:
