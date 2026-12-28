@@ -1520,6 +1520,7 @@ elseif strcmpi(stattest,'Repeated measures ANOVA')
                 tmp = load(cell2mat(LIMO.data.data{h}(i)));
                 tmp = tmp.(cell2mat(fieldnames(tmp)));
             else % iterate through con files making tmp like a beta files
+                clear tmp % still holds the channel location file when given as a path
                 for c = size(LIMO.data.data,2):-1:1
                     con = load(cell2mat(LIMO.data.data{h,c}(i)));
                     con = con.(cell2mat(fieldnames(con)));
