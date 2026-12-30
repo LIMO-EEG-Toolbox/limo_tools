@@ -107,7 +107,7 @@ if strcmp(LIMO.design.status,'to do')
             LIMO.design.X = X(index,:);
             model         = limo_glm(Y',LIMO); warning on;
         else % level 1 we should not have any NaNs because we use 'array'
-            if sum(squeeze(Yr(channel,1,:))) ~= 0
+            if any(Yr(channel,:,:),'all') % skip channels without data, not those whose 1st frame sums to 0 (e.g. baseline)
                 if strcmp(LIMO.Type,'Channels')
                     fprintf('analyzing channel %g/%g \n',e,size(array,1));
                 else
