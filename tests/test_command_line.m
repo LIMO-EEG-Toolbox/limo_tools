@@ -122,6 +122,12 @@ runContrast(testCase);
 end
 
 function testFirstLevelSubjectFilename(testCase)
+files = runFirstLevel(testCase, []);
+[~, name, ext] = fileparts(files.Beta{1});
+verifyEqual(testCase, [name ext], 'sub-001_desc-Betas.mat');
+end
+
+function files = runFirstLevel(testCase, session)
 folder = fullfile(testCase.TestData.scratch, 'sub-001', 'eeg');
 mkdir(folder);
 EEG = eeg_emptyset;
@@ -140,7 +146,7 @@ save(file, 'EEG');
 STUDY = struct('filepath', testCase.TestData.scratch, 'filename', 'test.study', ...
     'currentdesign', 1, 'design', struct('name', 'Synthetic'), 'group', {{'1'}});
 STUDY.datasetinfo = struct('filename', EEG.filename, 'filepath', folder, ...
-    'subject', 'sub-001', 'session', [], 'group', '1');
+    'subject', 'sub-001', 'session', session, 'group', '1');
 model = struct('set_files', {{file}}, 'cat_files', {{[ones(20,1); 2*ones(20,1)]}}, 'cont_files', []);
 model.defaults = struct('analysis', 'Time', 'type', 'Channels', 'zscore', 0, ...
     'method', 'OLS', 'type_of_analysis', 'Mass-univariate', 'fullfactorial', 0, ...
@@ -149,8 +155,6 @@ assignin('base', 'STUDY', []);
 [files, status] = limo_batch('model specification', model, [], STUDY);
 verifyEqual(testCase, status, 1);
 verifyTrue(testCase, isfile(files.Beta{1}));
-[~, name, ext] = fileparts(files.Beta{1});
-verifyEqual(testCase, [name ext], 'sub-001_desc-Betas.mat');
 end
 
 function testStandaloneContrastsWithEmptyStudy(testCase)
@@ -602,12 +606,368 @@ save('LIMO.mat', 'LIMO');
 save('Condition_effect_1.mat', 'Condition_effect');
 end
 
+function testNestedAnalysisIsRefused(testCase)
+% an analysis inside the folder of another one, directly or further down
+folder = runAnalysis(testCase, 'one sample t-test', testCase.TestData.con(:, 1));
+before = dir(fullfile(folder, '*.mat'));
+for nested = {fullfile(folder, 'second'), fullfile(folder, 'plain', 'third')}
+    mkdir(nested{1});
+    cd(nested{1});
+    verifyError(testCase, @() secondLevel(testCase, 'paired t-test', testCase.TestData.con), 'LIMO:NestedAnalysis');
+    verifyEqual(testCase, numel(dir(nested{1})), 2); % nothing written
+end
+verifyEqual(testCase, dir(fullfile(folder, '*.mat')), before);
+end
+
+function testSeveralParametersInAnalysisFolderAreRefused(testCase)
+folder = runAnalysis(testCase, 'one sample t-test', testCase.TestData.con(:, 1));
+verifyError(testCase, @() secondLevel(testCase, 'one sample t-test', testCase.TestData.betas', ...
+    'parameters', {[1 2]}), 'LIMO:NestedAnalysis');
+verifyFalse(testCase, isfolder(fullfile(folder, 'parameter_1')));
+end
+
+function testMenuRefusesNestedAnalysis(testCase)
+folder = runAnalysis(testCase, 'one sample t-test', testCase.TestData.con(:, 1));
+old = fullfile(folder, 'Paired_Samples_Ttest');
+mkdir(old);
+handles = struct('dir', '');
+% limo_errordlg is a fixture that throws: the menu shows its message
+verifyError(testCase, @() limo_random_effect('update_dir', handles, 'Paired_Samples_Ttest'), 'LIMO:testUnexpectedDialog');
+verifyTrue(testCase, isfolder(old));
+verifyError(testCase, @() limo_random_effect('update_dir', struct('dir', old), 'Paired_Samples_Ttest'), 'LIMO:testUnexpectedDialog');
+% next to the first analysis it is accepted, and so are summary statistics
+cd(testCase.TestData.scratch);
+verifyEqual(testCase, limo_random_effect('update_dir', handles, 'Paired_Samples_Ttest'), 1);
+cd(folder);
+verifyEqual(testCase, limo_random_effect('update_dir', handles, 'Summary_stat'), 1);
+end
+
+function testDefaultOverwriteClearsEarlierResults(testCase)
+name = 'Rep_Meas_ANOVA';
+mkdir(name);
+cd(name);
+secondLevel(testCase,'Repeated Measures ANOVA',testCase.TestData.betas, ...
+    'parameters',{[1 2 3]},'factor names',{'phase'},'nboot',20);
+assertTrue(testCase,isfile('Rep_ANOVA_Main_effect_1_phase.mat'));
+cd(testCase.TestData.scratch);
+assertEqual(testCase,chooseOverwrite(testCase,name),1);
+assertEqual(testCase,pwd,fullfile(testCase.TestData.scratch,name));
+verifyEmpty(testCase,dir('**/*.mat'));
+secondLevel(testCase,'Repeated Measures ANOVA',testCase.TestData.betas, ...
+    'parameters',{[4 5 6]},'factor names',{'side'});
+verifyTrue(testCase,isfile('Rep_ANOVA_Main_effect_1_side.mat'));
+verifyFalse(testCase,isfile('Rep_ANOVA_Main_effect_1_phase.mat'));
+end
+
+function testDefaultOverwriteProtectsChildAnalysis(testCase)
+name = 'One_Sample_Ttest';
+child = fullfile(testCase.TestData.scratch,name,'ordinary','deep','child');
+mkdir(child);
+cd(child);
+secondLevel(testCase,'one sample t-test',testCase.TestData.con(:,1));
+data = load('Yr.mat');
+cd(testCase.TestData.scratch);
+writelines("keep",fullfile(name,'notes.txt'));
+before = dir(fullfile(name,'**','*'));
+verifyEqual(testCase,chooseOverwrite(testCase,name),0);
+cd(testCase.TestData.scratch);
+verifyEqual(testCase,dir(fullfile(name,'**','*')),before);
+verifyEqual(testCase,load(fullfile(child,'Yr.mat')),data);
+end
+
+function testDefaultOverwriteReplacesParameterFolders(testCase)
+% The same menu test on several parameters makes parameter_N folders.
+name = 'One_Sample_Ttest';
+top = fullfile(testCase.TestData.scratch,name);
+mkdir(top);
+cd(top);
+secondLevel(testCase,'one sample t-test',testCase.TestData.betas','parameters',{[1 2]});
+assertTrue(testCase,isfile(fullfile('parameter_2','LIMO.mat')));
+% An analysis under another name, or below a parameter folder, still stops it.
+for child = {'parameter_1_old',fullfile('parameter_1','parameter_2')}
+    cd(top);
+    mkdir(child{1});
+    copyfile(fullfile('parameter_2','LIMO.mat'),child{1});
+    before = dir(fullfile(top,'**','*'));
+    cd(testCase.TestData.scratch);
+    verifyEqual(testCase,chooseOverwrite(testCase,name),0,child{1});
+    verifyEqual(testCase,dir(fullfile(top,'**','*')),before);
+    rmdir(fullfile(top,child{1}),'s');
+end
+cd(testCase.TestData.scratch);
+assertEqual(testCase,chooseOverwrite(testCase,name),1);
+verifyEqual(testCase,pwd,top);
+verifyEqual(testCase,numel(dir(top)),2); % emptied
+end
+
+function testDefaultOverwriteProtectsOtherParameterFolders(testCase)
+% Older versions let one sample t-tests on several parameters run inside a
+% paired t-test. Their parameter_N folders are not part of the paired test,
+% nor of a regression, which makes folders with the same names.
+source = fullfile(testCase.TestData.scratch,'source');
+mkdir(source);
+cd(source);
+secondLevel(testCase,'one sample t-test',testCase.TestData.betas','parameters',{[1 2]});
+for name = {'Paired_Samples_Ttest','Regression'}
+    top = fullfile(testCase.TestData.scratch,name{1});
+    mkdir(top);
+    if startsWith(name{1},'Paired')
+        cd(top);
+        secondLevel(testCase,'paired t-test',testCase.TestData.con);
+    end
+    copyfile(fullfile(source,'parameter_*'),top);
+    assertTrue(testCase,isfile(fullfile(top,'parameter_2','LIMO.mat')));
+    before = dir(fullfile(top,'**','*'));
+    cd(testCase.TestData.scratch);
+    verifyEqual(testCase,chooseOverwrite(testCase,name{1}),0,name{1});
+    verifyEqual(testCase,dir(fullfile(top,'**','*')),before);
+end
+end
+
+function go = chooseOverwrite(testCase,name)
+% Use EEGLAB's actual dialog, limiting the timer to this test's new windows.
+fixture = fileparts(which('limo_questdlg'));
+rmpath(fixture);
+restore = onCleanup(@() addpath(fixture)); %#ok<NASGU>
+tick = timer('Period',0.25,'ExecutionMode','fixedSpacing', ...
+    'TimerFcn',{@answerMenu,testCase.TestData.figures});
+finish = onCleanup(@() delete(tick)); %#ok<NASGU>
+start(tick);
+go = limo_random_effect('update_dir',struct('dir',''),name);
+stop(tick);
+end
+
+function answerMenu(tick,~,existing)
+% The dialog waits for a change, and the first tick may come before it waits.
+% Alternate the case so that the next tick still changes the answer.
+answers = {'Overwrite','OK'};
+if mod(tick.TasksExecuted,2), answers = lower(answers); end
+for f = setdiff(findall(groot,'Type','figure'),existing)'
+    if tick.TasksExecuted > 60
+        close(f);
+    elseif ~isempty(findall(f,'Style','pushbutton','String','Overwrite'))
+        set(f,'UserData',answers{1});
+    elseif ~isempty(findall(f,'Style','pushbutton','String','Ok')) % as EEGLAB writes it
+        set(f,'UserData',answers{2});
+    end
+end
+end
+
+function testAnalysisFoldersDoNotRequireJava(testCase)
+root = fileparts(fileparts(mfilename('fullpath')));
+for name = {'limo_random_select.m',fullfile('private','check_analysis_dir.m')}
+    if isfile(fullfile(root,name{1}))
+        source = fileread(fullfile(root,name{1}));
+        verifyEmpty(testCase,regexp(source,'\<java\.(io|nio)\.','once'),name{1});
+    end
+end
+end
+
+function testParameterFoldersCanBeRerun(testCase)
+folder = fullfile(testCase.TestData.scratch, 'several');
+mkdir(folder);
+for run = 1:2
+    cd(folder);
+    secondLevel(testCase, 'one sample t-test', testCase.TestData.betas', 'parameters', {[1 2]});
+    verifyTrue(testCase, isfile(fullfile(folder, 'parameter_1', 'One_Sample_Ttest_parameter_1.mat')));
+    verifyTrue(testCase, isfile(fullfile(folder, 'parameter_2', 'One_Sample_Ttest_parameter_2.mat')));
+end
+end
+
+function testSessionBelowSubjectAnalysis(testCase)
+% limo_contrast_sessions saves a LIMO.mat above the session folders, the
+% first level of a session must still run below it
+LIMO = struct('Level', 1); %#ok<NASGU>
+save(fullfile(testCase.TestData.scratch, 'LIMO.mat'), 'LIMO');
+files = runFirstLevel(testCase, 1);
+verifyTrue(testCase, contains(files.Beta{1}, 'ses-1'));
+end
+
+function testRerunDoesNotReuseNull(testCase)
+% issue 250: same folder, other data, then no bootstrap
+rng(7);
+folder = runAnalysis(testCase, 'one sample t-test', testCase.TestData.con(:, 1), 'nboot', 20);
+cd(folder);
+rng(7);
+secondLevel(testCase, 'one sample t-test', testCase.TestData.con(:, 2), 'nboot', 20);
+rerun = load(fullfile(folder, 'H0', 'One_Sample_Ttest_parameter_1_desc-H0.mat'));
+fresh = fullfile(testCase.TestData.scratch, 'fresh');
+mkdir(fresh);
+cd(fresh);
+rng(7);
+secondLevel(testCase, 'one sample t-test', testCase.TestData.con(:, 2), 'nboot', 20);
+expected = load(fullfile(fresh, 'H0', 'One_Sample_Ttest_parameter_1_desc-H0.mat'));
+verifyEqual(testCase, rerun.H0_one_sample, expected.H0_one_sample);
+cd(folder);
+secondLevel(testCase, 'one sample t-test', testCase.TestData.con(:, 2));
+verifyFalse(testCase, isfolder(fullfile(folder, 'H0')));
+end
+
+function testRerunProtectsAllOutputTrees(testCase)
+% A child in the last tree must also protect the first tree and the inputs.
+for child = {'H0',fullfile('tfce','old','model'),'TFCE'}
+    cd(testCase.TestData.scratch);
+    folder = tempname(pwd);
+    mkdir(folder);
+    cd(folder);
+    secondLevel(testCase,'one sample t-test',testCase.TestData.con(:,1),'nboot',20);
+    if ~isfolder(child{1}), mkdir(child{1}); end
+    copyfile('LIMO.mat',fullfile(child{1},'LIMO.mat'));
+    before = dir('**/*.mat');
+    data = load('Yr.mat');
+    verifyError(testCase,@() secondLevel(testCase,'one sample t-test',testCase.TestData.con(:,2)), ...
+        'LIMO:NestedAnalysis');
+    verifyEqual(testCase,dir('**/*.mat'),before);
+    verifyEqual(testCase,load('Yr.mat'),data);
+end
+end
+
+function testOnlyAnalysisAncestorsBlockRuns(testCase)
+note = 1;
+save('LIMO.mat','note');
+mkdir('work');
+cd('work');
+mkdir('subject');
+copyfile(fullfile(fileparts(testCase.TestData.betas{1}),'LIMO.mat'),fullfile('subject','LIMO.mat'));
+secondLevel(testCase,'one sample t-test',testCase.TestData.con(:,1));
+verifyTrue(testCase,isfile(fullfile('subject','LIMO.mat')));
+verifyTrue(testCase,isfile('Yr.mat'));
+end
+
+function testUnreadableMarkerBlocksRun(testCase)
+writelines("incomplete",'LIMO.mat');
+mkdir('work');
+cd('work');
+verifyError(testCase,@() secondLevel(testCase,'one sample t-test',testCase.TestData.con(:,1)), ...
+    'LIMO:NestedAnalysis');
+verifyEmpty(testCase,dir('*.mat'));
+end
+
+function testDirectRobustUsesDestination(testCase)
+folder = runAnalysis(testCase,'one sample t-test',testCase.TestData.con(:,1));
+saved = load('LIMO.mat');
+LIMO = saved.LIMO;
+data = load('Yr.mat');
+% A helper name alone must not exempt a direct call.
+LIMO.dir = fullfile(folder,'H0','lateralization');
+mkdir(LIMO.dir);
+cd(testCase.TestData.scratch);
+file = fullfile(pwd,'input.mat');
+save(file,'LIMO');
+verifyError(testCase,@() limo_random_robust(1,data.Yr,1,LIMO),'LIMO:NestedAnalysis');
+verifyError(testCase,@() limo_random_robust(3,data.Yr,data.Yr(:,:,[2:end 1]),[1 2],file), ...
+    'LIMO:NestedAnalysis');
+verifyEmpty(testCase,dir(fullfile(LIMO.dir,'*.mat')));
+cd(LIMO.dir);
+LIMO.dir = fullfile(testCase.TestData.scratch,'sibling');
+mkdir(LIMO.dir);
+limo_random_robust(1,data.Yr,1,LIMO);
+verifyTrue(testCase,isfile(fullfile(LIMO.dir,'One_Sample_Ttest_parameter_1.mat')));
+end
+
+function testIpsiContraRefusedBeforeSave(testCase)
+for i=1:2
+    lists{i} = fullfile(pwd,sprintf('con%d.txt',i));
+    writelines(string(testCase.TestData.con(:,i)),lists{i});
+end
+runAnalysis(testCase,'one sample t-test',testCase.TestData.con(:,1));
+mkdir('child');
+cd('child');
+verifyError(testCase,@() limo_ipsi_contra(lists{:},'chanlocs',testCase.TestData.channels, ...
+    'channelpairs',[1 2],0,0),'LIMO:NestedAnalysis');
+verifyEmpty(testCase,dir('*.mat'));
+end
+
+function testCheckAllParametersBeforeFirstFit(testCase)
+mkdir(fullfile('parameter_2','tfce'));
+copyfile(fullfile(fileparts(testCase.TestData.betas{1}),'LIMO.mat'),fullfile('parameter_2','tfce','LIMO.mat'));
+verifyError(testCase,@() secondLevel(testCase,'one sample t-test',testCase.TestData.betas', ...
+    'parameters',{[1 2]}),'LIMO:NestedAnalysis');
+verifyFalse(testCase,isfolder('parameter_1'));
+verifyTrue(testCase,isfile(fullfile('parameter_2','tfce','LIMO.mat')));
+end
+
+function testLinkedSecondParameterProtectsBoth(testCase)
+assumeTrue(testCase,isunix);
+mkdir(fullfile('subject_01','child'));
+mkdir(fullfile('parameter_1','H0'));
+writelines("keep",fullfile('parameter_1','H0','prior.txt'));
+assertEqual(testCase,system('ln -s subject_01/child parameter_2'),0);
+verifyError(testCase,@() secondLevel(testCase,'one sample t-test',testCase.TestData.betas', ...
+    'parameters',{[1 2]}),'LIMO:NestedAnalysis');
+cd(testCase.TestData.scratch);
+verifyTrue(testCase,isfile(fullfile('parameter_1','H0','prior.txt')));
+verifyEmpty(testCase,dir(fullfile('parameter_1','*.mat')));
+verifyEmpty(testCase,dir(fullfile('subject_01','child','*.mat')));
+end
+
+function testParametersCheckedBeforeRegressionChooser(testCase)
+runAnalysis(testCase,'one sample t-test',testCase.TestData.con(:,1));
+% No regressor supplied. Reaching a dialog would trigger testUnexpectedDialog.
+writelines("keep",'regression_vars.txt');
+verifyError(testCase,@() secondLevel(testCase,'regression',testCase.TestData.betas, ...
+    'parameters',{[1 2]}),'LIMO:NestedAnalysis');
+verifyEqual(testCase,strtrim(fileread('regression_vars.txt')),'keep');
+verifyFalse(testCase,isfolder('parameter_1'));
+end
+
+function testLegacyRepeatedMeasuresPreservesFit(testCase)
+runAnalysis(testCase,'Repeated Measures ANOVA',testCase.TestData.betas, ...
+    'parameters',{[1 2 3]},'factor names',{'phase'},'nboot',20,'tfce',1);
+copyfile('Rep_ANOVA_Main_effect_1_phase.mat','Rep_ANOVA_Factor_1.mat');
+before = dir('**/*.mat');
+data = load('Yr.mat');
+verifyError(testCase,@() secondLevel(testCase,'Repeated Measures ANOVA',testCase.TestData.betas, ...
+    'parameters',{[4 5 6]},'factor names',{'phase'}),'LIMO:LegacyResults');
+verifyEqual(testCase,load('Yr.mat'),data);
+verifyEqual(testCase,dir('**/*.mat'),before);
+end
+
+function testRepeatedMeasuresWaitsForConfirmation(testCase)
+runAnalysis(testCase,'Repeated Measures ANOVA',testCase.TestData.betas, ...
+    'parameters',{[1 2 3]},'factor names',{'phase'},'nboot',20);
+old = load('Yr.mat');
+before = dir('**/*.mat');
+% The unattended fixture stops at the design question.
+verifyError(testCase,@() secondLevel(testCase,'Repeated Measures ANOVA',testCase.TestData.betas, ...
+    'parameters',{[4 5 6]},'factor names',{'phase'},'skip design check','no'),'LIMO:testUnexpectedDialog');
+verifyEqual(testCase,load('Yr.mat'),old);
+verifyEqual(testCase,dir('**/*.mat'),before);
+end
+
+function testPairedRerunMatchesFresh(testCase)
+files = testCase.TestData.con;
+runAnalysis(testCase,'paired t-test',files,'nboot',20);
+name = fullfile('H0','Paired_Samples_Ttest_parameter_1_2_desc-H0.mat');
+old = load(name);
+for i=1:size(files,1)
+    x = load(files{i,1});
+    con = x.con;
+    con(:,:,1) = 2*con(:,:,1);
+    save(files{i,1},'con');
+end
+rng(272);
+secondLevel(testCase,'paired t-test',files,'nboot',20);
+rerun = load(name);
+verifyNotEqual(testCase,rerun,old);
+cd(testCase.TestData.scratch);
+mkdir('fresh');
+cd('fresh');
+rng(272);
+secondLevel(testCase,'paired t-test',files,'nboot',20);
+verifyEqual(testCase,rerun,load(name));
+end
+
+function result = secondLevel(testCase, kind, files, varargin)
+result = limo_random_select(kind, testCase.TestData.channels, 'LIMOfiles', files, ...
+    'analysis_type', 'Full scalp analysis', 'type', 'Channels', 'nboot', 0, ...
+    'tfce', 0, 'skip design check', 'yes', 'zscore', 'no', varargin{:});
+end
+
 function folder = runAnalysis(testCase, kind, files, varargin)
 folder = fullfile(testCase.TestData.scratch, 'analysis');
 mkdir(folder);
 cd(folder);
-result = limo_random_select(kind, testCase.TestData.channels, 'LIMOfiles', files, ...
-    'analysis_type', 'Full scalp analysis', 'type', 'Channels', 'nboot', 0, ...
-    'tfce', 0, 'skip design check', 'yes', 'zscore', 'no', varargin{:});
+result = secondLevel(testCase, kind, files, varargin{:});
 verifyNotEmpty(testCase, result);
 end

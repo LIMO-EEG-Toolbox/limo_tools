@@ -22,7 +22,7 @@ function limo_ipsi_contra(varargin)
 %
 % Cyril Pernet Decembre 2023
 
-LIMO.dir  = pwd;
+LIMO.dir  = check_analysis_dir(pwd);
 LIMO.Type = 'Channels'; % in theory we could do source as well
 
 if nargin == 8 % con files
