@@ -50,7 +50,8 @@ else % Adjusted
         Betas = Betas.Betas;
     end
     for iChan = size(Betas,1):-1:1
-        confounds(iChan,:,:) = (LIMO.design.X*squeeze(Betas(iChan,:,:))')'; % modelled data
+        B = reshape(Betas(iChan,:,allvar),size(Betas,2),numel(allvar)); % frames x other regressors
+        confounds(iChan,:,:) = (LIMO.design.X(:,allvar)*B')'; % modelled data of the other regressors only
     end
     Ya        = Yr - confounds; clear Yr Betas confounds;
     index     = logical(LIMO.design.X(:,regressor));

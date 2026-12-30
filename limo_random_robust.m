@@ -329,6 +329,8 @@ switch type
         if ~isfield(LIMO.design,'method')
             LIMO.design.method = 'Trimmed Mean';
         end
+        robust = contains(LIMO.design.method,'Trimmed Mean','IgnoreCase',true) || ...
+            contains(LIMO.design.method,'Welch','IgnoreCase',true);
        % ------------------------------------------------
         % make a two_samples file per parameter (channels, frames, [mean value, se, df, t, p])
         two_samples = NaN(size(data1,1), size(data1,2),5);
@@ -340,13 +342,13 @@ switch type
             fprintf('analyse parameter %g channel %g',parameter, channel); disp(' ');
             tmp = data1(channel,:,:); Y1 = tmp(1,:,find(~isnan(tmp(1,1,:)))); clear tmp
             tmp = data2(channel,:,:); Y2 = tmp(1,:,find(~isnan(tmp(1,1,:)))); clear tmp
-            if contains(LIMO.design.method,'Trimmed Mean','IgnoreCase',true)
+            if robust
                 [two_samples(channel,:,4),two_samples(channel,:,1),two_samples(channel,:,2),...
                     ~,two_samples(channel,:,5),~,two_samples(channel,:,3)]=limo_yuen_ttest(Y1,Y2);
             else % if strcmpi(LIMO.design.method,'Mean')
                 [two_samples(channel,:,1),two_samples(channel,:,3),~,sd,~,two_samples(channel,:,4),...
                     two_samples(channel,:,5)]=limo_ttest(2,Y1,Y2,.05);
-                sd = sd.^2; a = sd(1,:)./size(Y1,3); b = sd(1,:)./size(Y2,3);
+                sd = sd.^2; a = sd(1,:)./size(Y1,3); b = sd(2,:)./size(Y2,3);
                 two_samples(channel,:,2) = sqrt(a + b);
             end
             clear Y1 Y2
@@ -374,15 +376,12 @@ switch type
             if bootex == 1
                 if ~exist('H0','dir'), mkdir H0; end
                 % create centered data to estimate H0
-                if contains(LIMO.design.method,'Trimmed Mean','IgnoreCase',true) || ...
-                            contains(LIMO.design.method,'Welch','IgnoreCase',true)
+                if robust
                     data1_centered = data1 - repmat(limo_trimmed_mean(data1),[1 1 size(data1,3)]);
                     data2_centered = data2 - repmat(limo_trimmed_mean(data2),[1 1 size(data2,3)]);
-                    robust = true;
                 else % if strcmpi(LIMO.design.method,'Mean')
                     data1_centered = data1 - repmat(nanmean(data1,3),[1 1 size(data1,3)]);
                     data2_centered = data2 - repmat(nanmean(data2,3),[1 1 size(data2,3)]);
-                    robust = false;
                 end
                 % get boot tables (one per group; reuse/extend if present)
                 boot_table1 = limo_boot_table_get(fullfile('H0','boot_table1.mat'),'boot_table1',data1,LIMO.design.bootstrap);
@@ -457,8 +456,8 @@ switch type
         for e=1:size(data1,1)
             tmp = isnan(data1(e,1,:));
             tmp2 = isnan(data2(e,1,:));
-            if length(tmp) ~= length(isnan(tmp2))
-                limo_errordlg([LIMO.Type ' ' num2str(e) ' has unpaired data - analysis aborded, not a paired t-test']);
+            if numel(tmp) ~= numel(tmp2) || any(tmp(:) ~= tmp2(:)) % same subjects must be missing in both conditions
+                limo_errordlg([LIMO.Type ' ' num2str(e) ' has unpaired data (subjects missing in one condition only) - analysis aborded, not a paired t-test']);
                 return
             elseif length(tmp) == sum(isnan(tmp))
                 limo_errordlg([LIMO.Type ' ' num2str(e) ' is empty - analysis aborded']);
@@ -830,7 +829,8 @@ switch type
                 data(:,:,index) = data(:,:,index) - repmat(limo_trimmed_mean(data(:,:,index)),[1 1 length(index)]);
             end
             % reuse/extend the saved table for resume / add-more
-            boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',data,LIMO.design.bootstrap);
+            Xfull      = LIMO.design.X;
+            boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',data,LIMO.design.bootstrap,Xfull(:,1:end-1));
             array      = find(~isnan(data(:,1,1))); % skip empty channels
 
             % chunked, resumable, memory-bounded bootstrap under H0 (identical
@@ -840,7 +840,6 @@ switch type
             else
                 bopts = struct;
             end
-            Xfull   = LIMO.design.X;
             chanfun = @(ch,br) limo_boot_onewayanova_channel(data,boot_table,Xfull,ch,br);
             limo_bootstrap_chunked(fullfile(LIMO.dir,'H0','Condition_effect_1_desc-H0.mat'), 'H0_Condition_effect', ...
                 [size(data,1) size(data,2) 2 LIMO.design.bootstrap], array, LIMO.design.bootstrap, chanfun, bopts);
@@ -1245,8 +1244,9 @@ switch type
                     centered_data(:,:,:,condition) = data(:,:,:,condition) - avg; clear avg
                 end
             else
-                for gp=1:LIMO.design.nb_conditions % = nb gp
-                    gp_index = find(LIMO.data.Cat == gp);
+                gp_values = unique(LIMO.data.Cat);
+                for gp=1:length(gp_values) % = nb gp
+                    gp_index = find(LIMO.data.Cat == gp_values(gp));
                     if contains(LIMO.design.method,'Trimmed Mean','IgnoreCase',true)
                         for condition=1:nb_conditions
                             avg = repmat(limo_trimmed_mean(data(:,:,gp_index,condition),3),[1 1 length(gp_index)]);
@@ -1267,7 +1267,7 @@ switch type
             disp('making random table...')
             if LIMO.design.bootstrap == 1; LIMO.design.bootstrap = 1000; end
             % reuse/extend the saved table for resume / add-more
-            boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',data(:,:,:,1),LIMO.design.bootstrap);
+            boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',mean(data,4),LIMO.design.bootstrap,gp_vector);
             
             % compute bootstrap under H0 for F and p -- chunked, resumable and
             % memory-bounded (identical result to the non-chunked accumulation

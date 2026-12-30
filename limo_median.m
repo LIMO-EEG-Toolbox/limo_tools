@@ -55,8 +55,8 @@ if option == 1
         for j=1:size(data,2)
             tmp_data = squeeze(data(i,j,:));
             xd_bse = limo_bootse(tmp_data(~isnan(tmp_data)),nboot,'median');
-            M(i,j,1) = M(i,j,2)+c.*xd_bse;
-            M(i,j,3) = M(i,j,2)-c.*xd_bse;
+            M(i,j,1) = M(i,j,2)-c.*xd_bse; % lower CI
+            M(i,j,3) = M(i,j,2)+c.*xd_bse; % high CI
         end
     end
 end

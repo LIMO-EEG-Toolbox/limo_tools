@@ -114,6 +114,8 @@ end
 % run the analysis channel wise
 
 array = find(~isnan(Yr(:,1,1)));
+aic   = NaN(size(Yr,1),size(Yr,2)); % [channels x frames], NaN for empty channels
+bic   = aic;
 for channel= 1:length(array)
     residuals = squeeze(Yr(array(channel),:,:))' - X*squeeze(Betas(array(channel),:,:))';
     sigma2=sum(residuals.^2)/n;
@@ -130,11 +132,11 @@ for channel= 1:length(array)
     end
 
     if ~isempty(k)
-        aic = -2*ll + 2*p+sqrt(k);
-        bic = -2*ll + p*log(n)+sqrt(k);
+        aic(array(channel),:) = -2*ll + 2*p+sqrt(k);
+        bic(array(channel),:) = -2*ll + p*log(n)+sqrt(k);
     else
-        aic = -2.*ll + 2*p;
-        bic = -2.*ll + p*log(n);
+        aic(array(channel),:) = -2.*ll + 2*p;
+        bic(array(channel),:) = -2.*ll + p*log(n);
     end
 end
 

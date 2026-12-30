@@ -65,17 +65,21 @@ parfor boot=1:Nb % bootstrap loop
         theta    = gamrnd(ones(n,1),1); 
     end
     weigths  = theta ./ repmat(sum(theta,1),n,1); % normalize to sum to 1 to align with Dirichlet distribution properties
-    resample = (datasample(Y',n,'Replace',true,'Weights',weigths))';
     
     % compute the estimator
     if strcmpi(estimator,'Mean')
-        bb(:,boot) = mean(resample,2);
-    elseif strcmpi(estimator,'Trimmed Mean')
-        bb(:,boot) = limo_trimmed_mean(resample,20); 
-    elseif strcmpi(estimator,'HD')
-        bb(:,boot) = limo_harrell_davis(resample,.5); 
-    elseif strcmpi(estimator,'Median')
-        bb(:,boot) = median(resample,2);
+        % the Dirichlet weighted mean is the Bayesian bootstrap draw itself;
+        % resampling with these weights adds a 2nd source of variance
+        bb(:,boot) = Y*weigths;
+    else
+        resample = (datasample(Y',n,'Replace',true,'Weights',weigths))';
+        if strcmpi(estimator,'Trimmed Mean')
+            bb(:,boot) = limo_trimmed_mean(resample,20);
+        elseif strcmpi(estimator,'HD')
+            bb(:,boot) = limo_harrell_davis(resample,.5);
+        elseif strcmpi(estimator,'Median')
+            bb(:,boot) = median(resample,2);
+        end
     end
 end
 
@@ -106,7 +110,7 @@ if legacy_mode
     HDI(2,:) = sorted_data(index);
 else
     % lim = quantile(oneframe, [alphav, 1 - alphav]);
-    HDI(1,:) = bb(:,round(alphav*Nb));
-    HDI(2,:) = bb(:,round((1-alphav)*Nb));
+    HDI(1,:) = sorted_data(:,round(alphav*Nb));     % sorted draws, so that
+    HDI(2,:) = sorted_data(:,round((1-alphav)*Nb)); % lower bound <= upper bound
 end
 

@@ -21,7 +21,12 @@ function null_y = limo_glm_null(y,X,nb_conditions,nb_interactions)
 % if categorical variables, center data 1st overwise nothing to do
 % -------------------------------------------------------------
 if nb_conditions ==0
-    null_y = y(randperm(size(y,1),size(y,1)),:); % just shuffled then resample
+    % regression only: nothing to center. The caller resamples the rows of
+    % null_y with the shared boot_table while X stays in place, which breaks
+    % the link between Y and X. No shuffle here: a call per channel would give
+    % each channel its own row order for the same draw, and limo_contrast
+    % could not replay the draws from the saved boot_table (issue #249)
+    null_y = y;
 else
     null_y = NaN(size(y,1),size(y,2));
     if nb_interactions ~= 0

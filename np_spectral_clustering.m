@@ -7,7 +7,8 @@ function [p_values, cluster_pvalues, cluster_mass, FDR_threshold] = ...
 % cluster p values corrected for multiple comparisons using type 1 error
 % family-wise error correction based on maximum statistics under the null
 % (see Pernet et al., 2015 J Neurosci Methods 250:85-93. 
-% doi: 10.1016/j.jneumeth.2014.08.003) -- for comparison it also returns
+% doi: 10.1016/j.jneumeth.2014.08.003, and Hemerik & Goeman, 2018 TEST 27(4):811-825.
+% https://doi.org/10.1007/s11749-017-0571-1) -- for comparison it also returns
 % the non-paramteric False Discovery Rate threshold
 %
 % FORMAT [p_values, cluster_pvalues, cluster_mass, mask] = np_spectral_clustering(spectra1, spectra2, 'type', value)
@@ -177,7 +178,9 @@ end
 
 boot_values                     = sort(boot_values);
 boot_values(isnan(boot_values)) = [];
-U                               = round((1-threshold)*length(boot_values)); % percentile
+nboot                           = length(boot_values);
+max_count                       = sum((1:nboot) / nboot <= threshold);
+U                               = max(1, nboot - max_count); % percentile
 boot_threshold                  = boot_values(U); % threshold at the unique electrode
 % hist(boot_values)
 
@@ -188,17 +191,16 @@ cluster_mass    = zeros(1,NUM);
 mask            = zeros(1,p1);
 cluster_pvalues = nan(1,p1);
 cluster_label   = 1;
-for C = 1:NUM % compute cluster sums & compare to bootstrap threshold
+for C = 1:NUM % compute cluster sums & compare to bootstrap distribution
     cluster_mass(C) = sum(squeeze(test_rank(L==C)));
-    if cluster_mass(C) >= boot_threshold
-        mask(L==C)    = cluster_label; % flag clusters above threshold
-        cluster_label =  cluster_label+1;
-        if ~isempty(boot_values)
-            p = sum(cluster_mass(C) >= boot_threshold)/length(boot_values);
-            P = min(p,1-p);
-            if p ==0
-                p = 1/length(boot_values);
-            end
+    if ~isempty(boot_values) && ~isnan(cluster_mass(C))
+        p = sum(boot_values >= cluster_mass(C)) / nboot;
+        if p == 0
+            p = 1/nboot;
+        end
+        if p <= threshold
+            mask(L==C)            = cluster_label; % flag significant clusters
+            cluster_label         = cluster_label+1;
             cluster_pvalues(L==C) = p;
         end
     end

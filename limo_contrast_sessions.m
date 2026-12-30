@@ -146,7 +146,8 @@ if ~isempty(joint_labels)
             LIMO.data.chanlocs(channel) = LIMO2.data.chanlocs(channel); 
             [con(channel,:,1),con(channel,:,3),~,sd,~,con(channel,:,4),...
                 con(channel,:,5)]=limo_ttest(2,Y1,Y2,.05);
-            sd = sd.^2; a = sd(1,:)./size(Y1,2); b = sd(1,:)./size(Y2,2);
+            sd = reshape(sd,[],2)'.^2; % limo_ttest stacks the sd of group 1 then group 2 (frames*2 x 1)
+            a = sd(1,:)./size(Y1,2); b = sd(2,:)./size(Y2,2);
             con(channel,:,2) = sqrt(a + b);
             clear Y1 Y2
         end

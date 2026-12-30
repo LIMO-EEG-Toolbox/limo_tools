@@ -42,6 +42,17 @@ else
 end
 clear varargin
 
+% guard: observed and bootstrap maps must describe the same space
+if ~isequal(size(M),size(P))
+    error('limo_clustering:InvalidInput', 'M and P must have the same size.');
+end
+if ~isequal(size(bootM),size(bootP))
+    error('limo_clustering:InvalidInput', 'bootM and bootP must have the same size.');
+end
+if size(bootM,1) ~= size(M,1) || size(bootM,2) ~= size(M,2)
+    error('limo_clustering:InvalidInput', 'bootM is %s but M is %s: the first two dimensions must match.', mat2str(size(bootM)), mat2str(size(M)));
+end
+
 % switch behavioural to 1D clustering if one channel, no matter user choice
 if size(M,1) == 1
     MCC = 3; 

@@ -56,7 +56,7 @@ switch method
             dataMinusIca = mean(data,3) - invweights(:,comp)*icaact(comp,:);
             varica(iComp) = mean(var(dataMinusIca, [], 2));
         end
-        [tmp ind] = max(varica);
+        [tmp ind] = min(varica); % least variance left = most variance accounted for
         combined_ica = data(ind,:,:);
 end
 

@@ -104,6 +104,11 @@ elseif nargin == 2
         error('the length of the contrast must be equal to the number of regressors in the design')
     end
     
+    % an all zeros contrast tests nothing (estimate and standard error are both 0)
+    if ~any(varargin{1}(:))
+        error('the contrast requested is all zeros, which is not possible')
+    end
+
     % check this is invariant
     for s=1:size(varargin{1},1)
         C = varargin{1}(s,:);

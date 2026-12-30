@@ -295,7 +295,8 @@ for f=1:length(LIMO_files)
                         
                         [two_samples(e,:,1),two_samples(e,:,3),~,sd,~,two_samples(e,:,4),two_samples(e,:,5)] = ...
                             limo_ttest(2, squeeze(Yr(e,:,index1)), squeeze(Yr(e,:,index2)), 0.05);
-                        sd = sd.^2; a = sd(1,:)./length(index1); b = sd(1,:)./length(index2);
+                        sd = reshape(sd,[],2)'.^2; % limo_ttest stacks the sd of group 1 then group 2 (frames*2 x 1)
+                        a = sd(1,:)./length(index1); b = sd(2,:)./length(index2);
                         two_samples(e,:,2) = sqrt(a + b);                        
                     end
                 end
