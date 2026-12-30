@@ -74,16 +74,8 @@ end
 minLen = min(length(LIMO1.dir), length(LIMO2.dir));
 LIMO.dir              = fileparts(LIMO1.dir(1:find(LIMO1.dir(1:minLen) ~= LIMO2.dir(1:minLen) )-1));
 LIMO.data             = rmfield(LIMO.data,'data');
-% single trials are saved as sub-xx_desc-Yr.mat, or Yr.mat without subject name and in older analyses
-Yr1 = dir(fullfile(LIMO1.dir,'*Yr.mat'));
-Yr2 = dir(fullfile(LIMO2.dir,'*Yr.mat'));
-if length(Yr1) ~= 1 || length(Yr2) ~= 1
-    error('one Yr file expected per session, found %g in %s and %g in %s',length(Yr1),LIMO1.dir,length(Yr2),LIMO2.dir)
-end
-Yr1 = fullfile(LIMO1.dir,Yr1.name);
-Yr2 = fullfile(LIMO2.dir,Yr2.name);
-LIMO.data.data{1}     = Yr1;
-LIMO.data.data{2}     = Yr2;
+LIMO.data.data{1}     = fullfile(LIMO1.dir,'LIMO.mat');
+LIMO.data.data{2}     = fullfile(LIMO2.dir,'LIMO.mat');
 LIMO.data             = rmfield(LIMO.data,'data_dir');
 LIMO.data.data_dir{1} = LIMO1.dir;
 LIMO.data.data_dir{2} = LIMO2.dir;
@@ -93,14 +85,14 @@ LIMO.design.X         = [];
 
 %% for each regressor compute the difference
 
-% load the data
+% get the data from the model of each session
 try
-    data1 = load(Yr1); data1 = data1.Yr;
+    data1 = model_data(LIMO1);
     if strcmp(LIMO1.Analysis,'Time-Frequency') || strcmp(LIMO1.Analysis,'ITC')
         data1 = limo_tf_4d_reshape(data1);
     end
     
-    data2 = load(Yr2); data2 = data2.Yr;
+    data2 = model_data(LIMO2);
     if strcmp(LIMO2.Analysis,'Time-Frequency') || strcmp(LIMO2.Analysis,'ITC')
         data2 = limo_tf_4d_reshape(data2);
     end
@@ -167,5 +159,14 @@ else
     filesout = [];
 end
 
-
-
+function data = model_data(LIMO)
+% single trials of a session from its model, fitted data + residuals
+% (limo_glm_handling saves Res as Yr - Yhat for OLS, WLS and IRLS)
+Yhat = dir(fullfile(LIMO.dir,'*Yhat.mat'));
+Res  = dir(fullfile(LIMO.dir,'*Res.mat'));
+if length(Yhat) ~= 1 || length(Res) ~= 1
+    error('one Yhat and one Res file expected in %s, found %g and %g',LIMO.dir,length(Yhat),length(Res))
+end
+Yhat = load(fullfile(LIMO.dir,Yhat.name));
+Res  = load(fullfile(LIMO.dir,Res.name));
+data = Yhat.Yhat + Res.Res;
