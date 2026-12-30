@@ -23,6 +23,11 @@ if channel > numel(boot_table) || isempty(boot_table{channel}) || any(sum(X,1) =
 end
 
 bt = boot_table{channel};
+% guard: the resampling table must be the one made for the valid (non NaN)
+% subjects of this channel, as limo_create_boot_table does
+if size(bt,1) ~= numel(index) || max(bt(:)) > numel(index) || min(bt(:)) < 1
+    error('limo_boot_onewayanova_channel:InvalidBootTable', 'channel %g: the boot table (%g rows, max index %g) does not match the %g valid subjects.', channel, size(bt,1), max(bt(:)), numel(index));
+end
 Y  = reshape(cdata(channel,:,index), [nframes, numel(index)]);
 Fc = cell(1,nb); pc = cell(1,nb);
 parfor bi = 1:nb
