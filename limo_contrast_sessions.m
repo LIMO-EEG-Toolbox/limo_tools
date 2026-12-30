@@ -171,19 +171,47 @@ Yhat = load(fullfile(LIMO.dir,Yhat.name));
 Res  = load(fullfile(LIMO.dir,Res.name));
 data = Yhat.Yhat + Res.Res;
 
-% a channel without any fitted value gives NaN contrasts: either it has no
-% data, or it had data that an older limo_glm_handling did not fit (sum of
-% the 1st frame over trials = 0) - the files cannot tell which, so say it
-nofit = find(all(isnan(reshape(data,size(data,1),[])),2))';
-if ~isempty(nofit)
-    try
-        nofit = strjoin({LIMO.data.chanlocs(nofit).labels},' ');
-    catch
-        nofit = num2str(nofit);
-    end
-    state = warning('on','limo_contrast_sessions:nofit'); % shown even after a 'warning off' of the 1st level
-    warning('limo_contrast_sessions:nofit',['no fitted data (Yhat + Res) for channel(s) %s in %s\n' ...
-        'contrasts are NaN there - if such a channel has data, it was not fitted (its 1st frame ' ...
-        'summed to 0 over trials): re-run the 1st level of this session'],nofit,LIMO.dir)
-    warning(state)
+% channels with missing fitted values - the files cannot tell why a value
+% is missing, so each warning only says what is missing and what it does
+miss  = isnan(reshape(data,size(data,1),[],size(data,ndims(data)))); % channels x frames x trials
+valid = ~miss(:,1,:);                    % the contrasts select the trials from the 1st frame
+nofit = all(miss(:,:),2);                % no fitted value at all
+nosel = ~nofit & ~any(valid,3);          % fitted values, but none at the 1st frame
+gaps  = sum(any(miss & valid,3),2);      % frames without value in a selected trial
+if any(nofit)
+    session_warning('nofit',['no fitted data (Yhat + Res) for channel(s) %s in %s\n' ...
+        'contrasts are NaN there - the files cannot tell why: no data, missing values (NaN) that ' ...
+        'left the fit without any value, or data that an older limo_glm_handling did not fit (it ' ...
+        'skipped a channel whose 1st frame summed to 0 over trials) - re-running the 1st level ' ...
+        'of this session can only help in that last case'],channel_labels(LIMO,nofit),LIMO.dir)
+end
+if any(nosel)
+    session_warning('nofirstframe',['incomplete fitted data (Yhat + Res) for channel(s) %s in %s\n' ...
+        'no trial has a fitted value at the 1st frame, the frame used to select the valid trials: ' ...
+        'that selection cannot be recovered from the model files, so all contrasts are NaN for ' ...
+        'these channel(s), also at the frames that have fitted values - the files cannot tell ' ...
+        'why (a missing value (NaN) in the data at that frame is one possibility)'],channel_labels(LIMO,nosel),LIMO.dir)
+end
+if any(gaps)
+    session_warning('partfit',['incomplete fitted data (Yhat + Res) for channel(s) %s in %s\n' ...
+        'trials selected from the 1st frame have no fitted value at some other frames (%s frame(s) ' ...
+        'per channel): the contrasts that use these trials are NaN at those frames, the other values ' ...
+        'are kept - the files cannot tell why (missing values (NaN) in the data at those frames are ' ...
+        'one possibility)'],channel_labels(LIMO,gaps),LIMO.dir,num2str(gaps(gaps>0)'))
+end
+
+function session_warning(id,varargin)
+% shown even after a 'warning off' of the 1st level, the state is put back
+id    = ['limo_contrast_sessions:' id];
+state = warning('on',id);
+warning(id,varargin{:})
+warning(state)
+
+function names = channel_labels(LIMO,channels)
+% labels of the channels, or their numbers
+channels = find(channels)';
+try
+    names = strjoin({LIMO.data.chanlocs(channels).labels},' ');
+catch
+    names = num2str(channels);
 end
