@@ -105,7 +105,6 @@ function LIMOPath = limo_random_robust(varargin)
 % ------------------------------
 %  Copyright (C) LIMO Team 2020
 
-warning off
 %% inputs checks
 LIMOPath = [];
 if nargin == 0
@@ -118,9 +117,26 @@ else
     end
 end
 
+% Resolve the actual output directory once, including calls with a MAT path.
+if type == 1
+    LIMO = varargin{4};
+else
+    LIMO = varargin{5};
+end
+if ischar(LIMO) || isstring(LIMO)
+    saved = load(LIMO,'LIMO');
+    LIMO = saved.LIMO;
+end
+% Only these helpers create their own subanalyses inside a parent analysis.
+% A direct call in a folder with the same name is still a user analysis.
+stack = dbstack('-completenames');
+helpers = fullfile(fileparts(mfilename('fullpath')),{'limo_check_weight.m','limo_lateralization.m'});
+internal = numel(stack) > 1 && ismember(stack(2).file,helpers);
+LIMO.dir = check_analysis_dir(LIMO.dir,~internal);
+clear stack helpers internal saved
 
 %% start
-
+warning off
 switch type
     %--------------------------------------------------------------------------
     % One Sample t-test // bootstrap-t method
@@ -134,12 +150,6 @@ switch type
             data  = varargin{2};
         end
         parameter = varargin{3};
-        if ischar(varargin{4})
-            LIMO = load(varargin{4});
-            LIMO = LIMO.LIMO;
-        elseif isstruct(varargin{4})
-            LIMO = varargin{4};
-        end
         clear varargin
         cd(LIMO.dir);
         
@@ -269,12 +279,6 @@ switch type
             data2  = varargin{3};
         end
         parameter = varargin{4};
-        if ischar(varargin{5})
-            LIMO = load(varargin{5});
-            LIMO = LIMO.LIMO;
-        elseif isstruct(varargin{5})
-            LIMO = varargin{5};
-        end
         cd(LIMO.dir);
         clear varargin
        
@@ -414,12 +418,6 @@ switch type
             data2  = varargin{3};
         end
         parameter = varargin{4};
-        if ischar(varargin{5})
-            LIMO = load(varargin{5});
-            LIMO = LIMO.LIMO;
-        elseif isstruct(varargin{5})
-            LIMO = varargin{5};
-        end
         cd(LIMO.dir);
         clear varargin
         
@@ -438,8 +436,8 @@ switch type
         for e=1:size(data1,1)
             tmp = isnan(data1(e,1,:));
             tmp2 = isnan(data2(e,1,:));
-            if length(tmp) ~= length(isnan(tmp2))
-                limo_errordlg([LIMO.Type ' ' num2str(e) ' has unpaired data - analysis aborded, not a paired t-test']);
+            if numel(tmp) ~= numel(tmp2) || any(tmp(:) ~= tmp2(:)) % same subjects must be missing in both conditions
+                limo_errordlg([LIMO.Type ' ' num2str(e) ' has unpaired data (subjects missing in one condition only) - analysis aborded, not a paired t-test']);
                 return
             elseif length(tmp) == sum(isnan(tmp))
                 limo_errordlg([LIMO.Type ' ' num2str(e) ' is empty - analysis aborded']);
@@ -566,12 +564,6 @@ switch type
         end
         regressors = varargin{3}; % the predictors across subjects like e.g. age
         parameter  = varargin{4}; % the parameters from 1st level matrices the regression is computed on (just for name)
-        if ischar(varargin{5})
-            LIMO = load(varargin{5});
-            LIMO = LIMO.LIMO;
-        elseif isstruct(varargin{5})
-            LIMO = varargin{5};
-        end
         cd(LIMO.dir);
         
         if nargin >5
@@ -668,12 +660,6 @@ switch type
         end
         cat   = varargin{3}; 
         cont  = varargin{4}; 
-        if ischar(varargin{5})
-            LIMO = load(varargin{5});
-            LIMO = LIMO.LIMO;
-        elseif isstruct(varargin{5})
-            LIMO = varargin{5};
-        end
         cd(LIMO.dir);
         
         if nargin ==7
@@ -799,7 +785,8 @@ switch type
                 data(:,:,index) = data(:,:,index) - repmat(limo_trimmed_mean(data(:,:,index)),[1 1 length(index)]);
             end
             % get boot table
-            boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',data,LIMO.design.bootstrap);
+            Xfull      = LIMO.design.X;
+            boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',data,LIMO.design.bootstrap,Xfull(:,1:end-1));
             array      = find(~isnan(data(:,1,1))); % skip empty channels
 
             % chunked, memory-bounded bootstrap under H0 (identical
@@ -809,7 +796,6 @@ switch type
             else
                 bopts = struct;
             end
-            Xfull   = LIMO.design.X;
             chanfun = @(ch,br) limo_boot_onewayanova_channel(data,boot_table,Xfull,ch,br);
             limo_bootstrap_chunked(fullfile(LIMO.dir,'H0','Condition_effect_1_desc-H0.mat'), 'H0_Condition_effect', ...
                 [size(data,1) size(data,2) 2 LIMO.design.bootstrap], array, LIMO.design.bootstrap, chanfun, bopts);
@@ -842,7 +828,10 @@ switch type
         % Repeated Measure ANOVA (multivariate approach) - bootstrap centering data
         %----------------------------------------------------------------------------------------------
     case {6}
-        
+        if ~isempty(dir(fullfile(LIMO.dir,'Rep_ANOVA_Factor*.mat')))
+            error('LIMO:LegacyResults', ['%s contains older repeated measures results (Rep_ANOVA_Factor*.mat).\n' ...
+                'Please choose a new folder to keep the old data and results together.'],LIMO.dir)
+        end
         if ischar(varargin{2})
             data = load(varargin{2});
             data = data.(cell2mat((fieldnames(data))));
@@ -850,24 +839,20 @@ switch type
             data = varargin{2}; % e,f,subjects,measures
         end
         
+        % Keep the original dimensions until the user accepts the design.
+        if nargin > 7 && strcmpi(varargin{8},'saveYr')
+            Yr = data;
+        end
         factor_levels     = varargin{4}; % vector eg [2 3] --> LIMO.design.repeated_measure
         gp_vector         = varargin{3}; % length of data, indices groups --> LIMO.data.Cat  
                                          % size(LIMO.design.X,2) = % N*prod(factor_levels)+1
-        if ischar(varargin{5})
-            LIMO = load(varargin{5});
-            LIMO = LIMO.LIMO;
-        elseif isstruct(varargin{5})
-            LIMO = varargin{5};
-        end
         
         if strcmp(LIMO.Analysis,'Time-Frequency') || strcmp(LIMO.Analysis,'ITC')
             tmp = NaN(size(data,1), size(data,2)*size(data,3),size(data,4),size(data,5));
+            % The new LIMO.mat is not on disk yet. Use this fit's dimensions.
+            dims = [size(tmp,1) size(tmp,2) size(tmp,3)];
             for measure = 1:size(data,5)
-                if size(data,1) == 1
-                    tmp(:,:,:,measure) = limo_tf_4d_reshape(data(1,:,:,:,measure));
-                else
-                    tmp(:,:,:,measure) = limo_tf_4d_reshape(squeeze(data(:,:,:,:,measure)));
-                end
+                tmp(:,:,:,measure) = limo_tf_4d_reshape(data(:,:,:,:,measure),dims);
             end
             clear data; data=tmp; clear tmp;
             if size(data,3) ~= length(gp_vector)
@@ -1009,23 +994,22 @@ switch type
             LIMO.design.nb_interactions        = length(LIMO.design.C);
        end
         
-        if isempty(dir('Rep_ANOVA_Factor*.mat'))
-            
-            % check the design with user
-            % --------------------------
-            if ~strcmpi(go,'Yes')
-                hfig = figure('Name','LIMO design');
-                set(hfig,'Color','w');
-                imagesc(LIMO.design.X); colormap('gray');
-                title('ANOVA model','FontSize',16);xlabel('regressors');
-                ylabel('subjects'); drawnow;
-                go = limo_questdlg('Are your ready to start the analysis?','Start GLM analysis','No','Yes','Yes');
-                close(hfig)
-                if ~strcmpi(go,'Yes')
-                    return
-                end
-            end
+        % Check the design with the user before clearing any results.
+        if ~strcmpi(go,'Yes')
+            hfig = figure('Name','LIMO design');
+            set(hfig,'Color','w');
+            imagesc(LIMO.design.X); colormap('gray');
+            title('ANOVA model','FontSize',16);xlabel('regressors');
+            ylabel('subjects'); drawnow;
+            go = limo_questdlg('Are your ready to start the analysis?','Start GLM analysis','No','Yes','Yes');
+            close(hfig)
+        end
+        if strcmpi(go,'Yes')
             clean_H0_tfce(LIMO.dir);
+            if exist('Yr','var')
+                save(fullfile(LIMO.dir,'Yr.mat'),'Yr','-v7.3');
+                clear Yr
+            end
             save(fullfile(LIMO.dir,'LIMO.mat'),'LIMO');
             
             % do the analysis
@@ -1167,14 +1151,11 @@ switch type
                 save('Rep_ANOVA_Gp_effect.mat','Rep_ANOVA_Gp_effect','-v7.3');
                 if nargout ~= 0, LIMOPath = fullfile(pwd,'Rep_ANOVA_Gp_effect.mat'); end
             end
+        else
+            return
         end
-        
+
         save(fullfile(LIMO.dir,'LIMO.mat'),'LIMO');
-        
-        % if skipping the above
-        if ~exist('nb_effects','var')
-            nb_effects = length(LIMO.design.C);
-        end
         
         % clear up all tmp files
         clear tmp_Rep_ANOVA
@@ -1188,7 +1169,6 @@ switch type
         % ---------------------
         if LIMO.design.bootstrap > 0
             limo_check_ppool
-            clean_H0_tfce(LIMO.dir);
             % create files to store bootstrap under H1 and H0
             mkdir(fullfile(LIMO.dir,'H0'))
             disp('making bootstrap files ...')
@@ -1208,8 +1188,9 @@ switch type
                     centered_data(:,:,:,condition) = data(:,:,:,condition) - avg; clear avg
                 end
             else
-                for gp=1:LIMO.design.nb_conditions % = nb gp
-                    gp_index = find(LIMO.data.Cat == gp);
+                gp_values = unique(LIMO.data.Cat);
+                for gp=1:length(gp_values) % = nb gp
+                    gp_index = find(LIMO.data.Cat == gp_values(gp));
                     if contains(LIMO.design.method,'Trimmed Mean','IgnoreCase',true)
                         for condition=1:nb_conditions
                             avg = repmat(limo_trimmed_mean(data(:,:,gp_index,condition),3),[1 1 length(gp_index)]);
@@ -1230,7 +1211,7 @@ switch type
             disp('making random table...')
             if LIMO.design.bootstrap == 1; LIMO.design.bootstrap = 1000; end
             % get boot table
-            boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',data(:,:,:,1),LIMO.design.bootstrap);
+            boot_table = limo_boot_table_get(fullfile(LIMO.dir,'H0','boot_table.mat'),'boot_table',mean(data,4),LIMO.design.bootstrap,gp_vector);
             
             % compute bootstrap under H0 for F and p -- chunked and
             % memory-bounded (identical result to the non-chunked accumulation

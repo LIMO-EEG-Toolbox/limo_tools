@@ -59,6 +59,7 @@ function LIMOPath = limo_random_select(stattest,expected_chanlocs,varargin)
 %
 % OUTPUT filepath is the Path to the LIMO structure.
 %        all files are created where the function is called (ie no directory as argument)
+%        this folder cannot be inside the folder of another analysis
 %
 % Examples
 % - repeated measure ANOVA with command line using Betas
@@ -132,6 +133,7 @@ end
 
 % build LIMO.mat from inputs
 LIMO.dir               = pwd;
+check_analysis_dir(LIMO.dir);
 LIMO.Level             = 2;
 LIMO.Analysis          = [];
 LIMO.Type              = [];
@@ -277,6 +279,22 @@ if strcmpi(stattest,'one sample t-test') || strcmpi(stattest,'regression')
         return
     end
 
+    % Validate every destination before exporting regressors or starting
+    % the first fit. A linked parameter folder could redirect a later fit.
+    root = LIMO.dir;
+    if numel(parameters) > 1
+        for i=1:numel(parameters)
+            target = fullfile(root,['parameter_' num2str(parameters(i))]);
+            check_analysis_dir(target);
+            if isfile(target) || isfolder(target)
+                [ok,attr] = fileattrib(target);
+                if ~ok || ~attr.directory || ~attr.UserWrite
+                    error('LIMO:InvalidDirectory','%s is not a writable folder. Please choose another folder.',target)
+                end
+            end
+        end
+    end
+
     % match frames, update LIMO
     % --------------------------
     [first_frame,last_frame,subj_chanlocs,~,LIMO] = match_frames(Paths,LIMO);
@@ -401,7 +419,6 @@ if strcmpi(stattest,'one sample t-test') || strcmpi(stattest,'regression')
 
     % load the right parameter and compute
     % ------------------------------------
-    root = LIMO.dir;
     LIMOPath = cell(1,length(parameters));
     requested_method = LIMO.design.method;
     for i=1:length(parameters)
@@ -1714,13 +1731,8 @@ elseif strcmpi(stattest,'Repeated measures ANOVA')
         LIMO.data.size4D = size(tmp_data);
         LIMO.data.size3D = [LIMO.data.size4D(1) LIMO.data.size4D(2)*LIMO.data.size4D(3) LIMO.data.size4D(4)];
     end
-    save(fullfile(LIMO.dir,'LIMO.mat'),'LIMO')
-    Yr = tmp_data; save(fullfile(LIMO.dir,'Yr.mat'),'Yr','-v7.3');
-    clear tmp_data
-
-    % compute
-    % --------
-    tmpname = limo_random_robust(6,Yr,gp,factor_nb,LIMO,'go',skip_design_check);
+    % Save the inputs only after the design is accepted.
+    tmpname = limo_random_robust(6,tmp_data,gp,factor_nb,LIMO,'go',skip_design_check,'saveYr');
     if nargout ~= 0
         LIMOPath = tmpname;
     end

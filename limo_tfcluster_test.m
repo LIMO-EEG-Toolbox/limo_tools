@@ -27,6 +27,10 @@ function sigcluster = limo_tfcluster_test(orif,orip,th,alphav)
 %         sigcluster.elec_mask corrected p_values
 %
 % See also limo_tfcluster_make 
+%
+% Reference:
+% Hemerik, J. & Goeman, J. (2018). Exact testing with random permutations.
+% TEST, 27(4), 811-825. https://doi.org/10.1007/s11749-017-0571-1
 % ------------------------------
 %  Copyright (C) LIMO Team 2019
 
@@ -51,7 +55,6 @@ if isfield(th, 'max')
     sigcluster.max_mask = zeros(Ne,Nf,Nt);
     sigcluster.max_pvalues = NaN(Ne,Nf,Nt);
     b = size(th.max,2);
-    U = round((1-alphav)*b);
     
     for e = 1:Ne % for each electrode or frequency
         if exist('bwlabel','file') ~=0
@@ -65,9 +68,15 @@ if isfield(th, 'max')
         for C = 1:NUM % for each cluster compute cluster sums & compare to bootstrap threshold
             tmp = squeeze(orif(e,:,:));
             corrected_p = NaN(Nf,Nt);
-            corrected_p((L==C)) = 1-sum(sum(tmp(L==C))>=th.max)./b;
+            cluster_mass = sum(tmp(L==C));
+            if ~isnan(cluster_mass)
+                p = sum(th.max >= cluster_mass)./b;
+            else
+                p = NaN;
+            end
+            corrected_p((L==C)) = p;
             sigcluster.max_pvalues(e,:,:) = corrected_p;
-            if sum(tmp(L==C)) >= th.max(U)
+            if p <= alphav
                 mask = zeros(Nf,Nt);
                 mask(L==C)=1; % flag clusters above threshold
                 sigcluster.max_mask(e,:,:) = mask;
@@ -83,7 +92,6 @@ if isfield(th, 'elec') && ndims(orif) == 3
     sigcluster.elec_mask = zeros(Ne,Nf,Nt);
     sigcluster.elec_pvalues = NaN(Ne,Nf,Nt);
     b = size(th.elec,2);
-    U = round((1-alphav)*b);
     
     for e=1:Ne
         if exist('bwlabel','file') ~=0
@@ -97,9 +105,15 @@ if isfield(th, 'elec') && ndims(orif) == 3
         for C = 1:NUM % compute cluster sums & compare to bootstrap threshold
             tmp = squeeze(orif(e,:,:));
             corrected_p = NaN(Nf,Nt);
-            corrected_p((L==C)) = 1-sum(sum(tmp(L==C))>=th.elec(e,:))./b;
+            cluster_mass = sum(tmp(L==C));
+            if ~isnan(cluster_mass)
+                p = sum(th.elec(e,:) >= cluster_mass)./b;
+            else
+                p = NaN;
+            end
+            corrected_p((L==C)) = p;
             sigcluster.elec_pvalues(e,:,:) = corrected_p;
-            if sum(tmp(L==C)) >= th.elec(e,U)
+            if p <= alphav
                 mask = zeros(Nf,Nt);
                 mask(L==C)=1; % flag clusters above threshold
                 sigcluster.elec_mask(e,:,:) = mask;

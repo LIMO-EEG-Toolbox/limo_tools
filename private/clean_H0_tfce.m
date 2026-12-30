@@ -9,6 +9,7 @@ if isempty(target_dir) || ~isfolder(target_dir)
 end
 
 if nargin < 2
+    check_analysis_dir(target_dir,false);
     for sub = {'H0', 'tfce', 'TFCE'}
         p = fullfile(target_dir, sub{1});
         if isfolder(p)

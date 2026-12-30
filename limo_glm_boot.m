@@ -235,7 +235,7 @@ switch method
                     M                                = R0 - R; % hat matrix for all categorical regressors (1 factor)
                     H                                = (Betas'*X'*M*X*Betas);
                     df_conditions                    = trace(M'*M)^2/trace((M'*M)*(M'*M)); % same as rank(C)-1 if OLS; same as tr(M)?
-                    F_conditions                     = (diag(H)/df) ./ (diag(E)/dfe);
+                    F_conditions                     = (diag(H)/df_conditions) ./ (diag(E)/dfe);
                     pval_conditions                  = 1 - fcdf(F_conditions(:), df_conditions, dfe);
                 end
                 

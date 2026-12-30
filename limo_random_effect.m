@@ -466,16 +466,37 @@ end
 % ----------------------
 function go = update_dir(handles,test)
 
-if isempty(handles.dir) && ...
-        strcmpi(fullfile(fileparts(pwd), test),pwd) % already at the right place
+at_test_dir = isempty(handles.dir) && ...
+    strcmpi(fullfile(fileparts(pwd), test),pwd); % already at the right place
+
+% refuse an analysis inside another one, before anything is created or removed
+if ~endsWith(test,'_stat') % summary statistics are not an analysis folder
+    if ~isempty(handles.dir)
+        target = handles.dir;
+    elseif at_test_dir
+        target = pwd;
+    else
+        go_to_working_dir; % no effect if limo_settings.workdir is empty
+        target = fullfile(pwd,test);
+    end
+    try
+        check_analysis_dir(target);
+    catch err
+        if ~strcmp(err.identifier,'LIMO:NestedAnalysis'), rethrow(err); end
+        limo_errordlg(err.message,'Nested analysis')
+        go = 0;
+        return
+    end
+end
+
+if at_test_dir
     if exist(fullfile(pwd,'LIMO.mat'),'file')
         res = limo_questdlg(sprintf('The directory "%s" already contains stat files, do you want to overwrite them?',test), ...
             'Directory containing results', 'Cancel', 'Overwrite', 'Overwrite');
-        if strcmpi(res, 'Cancel')
+        if ~strcmpi(res, 'Overwrite')
             go = 0;
             return;
         else
-            clean_H0_tfce(pwd);
             handles.dir = pwd; go = 1; %#ok<*NASGU>
         end
     else
@@ -492,18 +513,26 @@ if isempty(handles.dir)
             count = count + 1;
         end
         newtest = [ test num2str(count)];
-        res = limo_questdlg(sprintf('The directory "%s" already exist, do you want to overwrite it or\ncreate a new one named "%s"?\nIf you overwrite, previous results will be lost.',test,newtest), ...
+        res = limo_questdlg(sprintf('The directory "%s" already exists. Do you want to overwrite it or\ncreate a new one named "%s"?\nOverwrite removes this folder and all its contents.',test,newtest), ...
             'Directory containing results', 'Cancel', 'Create new', 'Overwrite', 'Overwrite');
-        if strcmpi(res, 'cancel')
+        if strcmpi(res, 'Create new')
+            test = newtest;
+        elseif strcmpi(res, 'Overwrite')
+            % Only the default folder belongs to the menu. Check the whole
+            % tree after confirmation, before removing any part of it.
+            target = fullfile(pwd,test);
+            try
+                check_analysis_dir(target,~endsWith(test,'_stat'),true);
+            catch err
+                if ~strcmp(err.identifier,'LIMO:NestedAnalysis'), rethrow(err); end
+                limo_errordlg(err.message,'Nested analysis')
+                go = 0;
+                return
+            end
+            rmdir(target,'s');
+        else % Cancel or a closed dialog
             go = 0;
             return;
-        elseif strcmpi(res, 'Create new')
-            test = newtest;
-        end
-
-        if exist(test,'dir')
-            disp('Removing folder');
-            rmdir(test, 's');
         end
     end
     mkdir(test); cd(test); handles.dir = pwd; go = 1;
@@ -512,11 +541,10 @@ else
     if exist(fullfile(handles.dir,'LIMO.mat'),'file')
         res = limo_questdlg(sprintf('The directory "%s" already contains stat files, do you want to overwrite them?',handles.dir), ...
             'Directory containing results', 'Cancel', 'Overwrite', 'Overwrite');
-        if strcmpi(res, 'cancel')
+        if ~strcmpi(res, 'Overwrite')
             go = 0;
             return;
         else
-            clean_H0_tfce(handles.dir);
             go = 1;
         end
     else

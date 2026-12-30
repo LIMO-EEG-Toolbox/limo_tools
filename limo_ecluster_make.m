@@ -39,6 +39,10 @@ function [th,boot_values] = limo_ecluster_make(bootf,bootp,alphav)
 %  Copyright (C) LIMO Team 2019
 %
 % See also LIMO_TFCLUSTER_MAKE LIMO_ECLUSTER_TEST
+%
+% Reference:
+% Hemerik, J. & Goeman, J. (2018). Exact testing with random permutations.
+% TEST, 27(4), 811-825. https://doi.org/10.1007/s11749-017-0571-1
 
 if nargin < 3
     alphav = 0.05;
@@ -46,7 +50,7 @@ end
 
 if ndims(bootf)==3 % electrode*time/freq*boot 
     b           = size(bootf,3);
-    U           = round((1-alphav)*b);
+    U           = max(1, b - sum((1:b) / b <= alphav));
     Ne          = size(bootf,1);
     boot_values = zeros(Ne,b);
 
@@ -85,7 +89,7 @@ if ndims(bootf)==3 % electrode*time/freq*boot
 elseif ndims(bootf)==2 %#ok<ISMAT> % 1 electrode * time/freq
 
     b           = size(bootf,2);
-    U           = round((1-alphav)*b);
+    U           = max(1, b - sum((1:b) / b <= alphav));
     boot_values = zeros(1,b);
 
     for kk=1:b % bootstrap samples

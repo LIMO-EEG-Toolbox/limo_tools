@@ -19,6 +19,10 @@ function [mask,p_val,max_th] = limo_max_correction(varargin)
 % p_val are the p-values obtained via the matrix bootM (non-corrected)
 % max_th is the threshold controlling the type 1 FWER
 %
+% Reference:
+% Hemerik, J. & Goeman, J. (2018). Exact testing with random permutations.
+% TEST, 27(4), 811-825. https://doi.org/10.1007/s11749-017-0571-1
+%
 % outsourced from limo_stat_values
 % Cyril Pernet 
 % ------------------------------
@@ -54,20 +58,23 @@ end
 maxM(maxM==Inf) = [];
 sortmaxM        = sort(maxM); 
 nboot           = length(sortmaxM);
-U               = round((1-p).*nboot);
+max_count       = sum((1:nboot) / nboot <= p);
+U               = max(1, nboot - max_count);
 max_th          = sortmaxM(U);
-mask            = squeeze(M) >= max_th;
 fprintf('max threshold %g\n',max_th)
 
 % get the equivalent bootstrapped p-value
 smalest_pval = 1/nboot;
+p_val        = NaN(a,b);
 for row =1:a
     for column=1:b
-        tmp = sum(M(row,column) >= sortmaxM) / nboot;
-        p_val(row,column) = 1-tmp;
-        if p_val(row,column) == 0; p_val(row,column) = smalest_pval; end
+        if ~isnan(M(row,column))
+            p_val(row,column) = sum(sortmaxM >= M(row,column)) / nboot;
+            if p_val(row,column) == 0; p_val(row,column) = smalest_pval; end
+        end
     end
 end
+mask = p_val <= p;
 
 %% figure
 if sum(mask(:)) == 0 && fig == 1 
