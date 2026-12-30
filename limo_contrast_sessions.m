@@ -170,3 +170,20 @@ end
 Yhat = load(fullfile(LIMO.dir,Yhat.name));
 Res  = load(fullfile(LIMO.dir,Res.name));
 data = Yhat.Yhat + Res.Res;
+
+% a channel without any fitted value gives NaN contrasts: either it has no
+% data, or it had data that an older limo_glm_handling did not fit (sum of
+% the 1st frame over trials = 0) - the files cannot tell which, so say it
+nofit = find(all(isnan(reshape(data,size(data,1),[])),2))';
+if ~isempty(nofit)
+    try
+        nofit = strjoin({LIMO.data.chanlocs(nofit).labels},' ');
+    catch
+        nofit = num2str(nofit);
+    end
+    state = warning('on','limo_contrast_sessions:nofit'); % shown even after a 'warning off' of the 1st level
+    warning('limo_contrast_sessions:nofit',['no fitted data (Yhat + Res) for channel(s) %s in %s\n' ...
+        'contrasts are NaN there - if such a channel has data, it was not fitted (its 1st frame ' ...
+        'summed to 0 over trials): re-run the 1st level of this session'],nofit,LIMO.dir)
+    warning(state)
+end
